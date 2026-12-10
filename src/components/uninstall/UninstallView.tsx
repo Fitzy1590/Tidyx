@@ -211,7 +211,7 @@ export default function UninstallView() {
         </div>
         <div className="pgfoot">
           <span className="muted" style={{ flex: 1 }}>Registry entries are exported to a .reg backup before deletion. Files go to the Recycle Bin.</span>
-          <button className="btn" onClick={() => setOn(likely)}>Select likely only</button>
+          <button className="btn" onClick={() => setOn((s) => new Set([...s, ...likely]))}>Select all likely</button>
           <button className="btn warn" disabled={!!busy || !on.size} onClick={remove}>{busy || `Delete ${on.size} selected (${fmtBytes(selectedBytes(items, on))})`}</button>
         </div>
       </div>
