@@ -33,6 +33,7 @@ pub fn run() {
             cmds::list_dir,
             cmds::fs_copy,
             cmds::fs_move,
+            cmds::fs_undo_move,
             cmds::fs_rename,
             cmds::fs_trash,
             cmds::fs_delete,

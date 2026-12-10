@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { activeTab, paneTab, useTabs, type Pane, type SortKey } from "../../lib/explorer/tabStore";
-import { dropItems, isRemote, listPath, paste, type DragItem } from "../../lib/explorer/fsApi";
+import { dropItems, isRemote, listPath, paste, undoWithToast, type DragItem } from "../../lib/explorer/fsApi";
+import { pushUndo, undoDepth } from "../../lib/explorer/undo";
 import { call, errMessage } from "../../lib/ipc";
 import { fmtBytes, fmtDate, joinPath, leafName, parentPath } from "../../lib/format";
 import { useUI } from "../../lib/ui";
@@ -94,9 +95,10 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
 
   const say = ui.getState().say;
   const run = async (p: Promise<string | unknown>, okMsg?: string) => {
+    const before = undoDepth();
     try {
       const r = await p;
-      say(okMsg ?? (typeof r === "string" ? r : "Done"));
+      say(okMsg ?? (typeof r === "string" ? r : "Done"), false, undoDepth() > before ? { label: "Undo", run: () => void undoWithToast() } : undefined);
       ui.getState().bump();
     } catch (e) {
       say(errMessage(e), true);
@@ -124,7 +126,15 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
   const rename = async () => {
     if (sel.length !== 1 || remote) return;
     const n = await ui.getState().prompt({ title: "Rename", initial: sel[0].name, ok: "Rename" });
-    if (n && n !== sel[0].name) await run(call("fs_rename", { path: joinPath(path, sel[0].name), new_name: n }), "Renamed");
+    if (n && n !== sel[0].name) {
+      const old = sel[0].name;
+      await run(
+        call<string>("fs_rename", { path: joinPath(path, old), new_name: n }).then((np) => {
+          pushUndo({ label: `Rename “${old}”`, run: () => call("fs_rename", { path: np, new_name: old }) });
+          return "Renamed";
+        }),
+      );
+    }
   };
 
   const other = (): string | null => (dual ? paneTab(st(), pane === "L" ? "R" : "L").path : null);

@@ -19,6 +19,7 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - [x] list_dir (core, tested); lazy sidebar tree UI (Playwright vs mock)
 - [x] Tabs, history, persistence, dual-pane (vitest 8 + Playwright vs mock)
 - [x] File ops with journal, trash (core, 8 tests); UI wired (clipboard, DnD, F2/Del/F5/F6, Properties). Conflict prompt (ask) not built: UI always renames on conflict
+- [x] Undo (Ctrl+Z + toast button) for rename, move, copy (copies go to Recycle Bin). Core `move_exact` tested; flow verified vs mock. Recycle Bin restore for deletes: NOT built. Permanent delete, shred, clean are not undoable by design
 - [~] Virtualized list renders only visible rows; no 100k-row perf measurement yet
 
 ## Phase 4 — Disk analyzer

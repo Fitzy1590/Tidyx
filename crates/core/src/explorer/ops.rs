@@ -76,6 +76,21 @@ pub fn move_to(src: &Path, dst_dir: &Path, policy: Conflict) -> Result<Option<Pa
     Ok(Some(dst))
 }
 
+/// Moves `from` to exactly `to`. Used to undo a move. Never overwrites.
+pub fn move_exact(from: &Path, to: &Path) -> Result<()> {
+    if to.symlink_metadata().is_ok() {
+        return Err(AppError::new("exists", "the original location is occupied").at(to));
+    }
+    if let Some(parent) = to.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    if fs::rename(from, to).is_ok() {
+        return Ok(());
+    }
+    copy_tree(from, to)?;
+    delete_permanent(from)
+}
+
 /// Renames within the same folder. Fails if the target exists.
 pub fn rename(path: &Path, new_name: &str) -> Result<PathBuf> {
     if new_name.is_empty() || new_name.contains(['/', '\\']) || new_name == "." || new_name == ".." {
@@ -212,6 +227,25 @@ mod tests {
         move_to(&d.path().join("a"), &d.path().join("dest"), Conflict::Skip).unwrap();
         assert!(!d.path().join("a").exists());
         assert!(d.path().join("dest/a/sub/f2.txt").exists());
+    }
+
+    #[test]
+    fn move_exact_restores_original_path() {
+        let d = tree();
+        let src = d.path().join("a");
+        let dst = move_to(&src, &d.path().join("dest"), Conflict::Rename).unwrap().unwrap();
+        move_exact(&dst, &src).unwrap();
+        assert!(src.join("sub/f2.txt").exists());
+        assert!(!dst.exists());
+    }
+
+    #[test]
+    fn move_exact_refuses_occupied_target() {
+        let d = tree();
+        let a = d.path().join("a/f1.txt");
+        let b = d.path().join("a/sub/f2.txt");
+        assert_eq!(move_exact(&b, &a).unwrap_err().code, "exists");
+        assert!(b.exists(), "source must be untouched");
     }
 
     #[test]

@@ -12,7 +12,7 @@ export const camelArgs = (a: Record<string, unknown>): Record<string, unknown> =
 export async function call<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
   if (inTauri) return invoke<T>(cmd, camelArgs(args));
   const { mockCall } = await import("./mock");
-  return mockCall(cmd, args) as Promise<T>;
+  return mockCall(cmd, camelArgs(args)) as Promise<T>;
 }
 
 export async function onEvent<T>(name: string, fn: (p: T) => void): Promise<() => void> {

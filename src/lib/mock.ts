@@ -120,8 +120,9 @@ export async function mockCall(cmd: string, a: Record<string, unknown>): Promise
       { path: "D:\\", name: "Data", total: 1863 * 2 ** 30, free: 660 * 2 ** 30 },
     ];
     case "list_dir": return listLocal(String(a.path));
-    case "fs_copy": case "fs_move": return (a.srcs as string[]).length;
-    case "fs_rename": return String(a.path).replace(/[^\\]+$/, String(a.new_name));
+    case "fs_copy": case "fs_move": return (a.srcs as string[]).map((s) => [s, `${a.dst}\\${s.split("\\").pop()}`]);
+    case "fs_undo_move": return null;
+    case "fs_rename": return String(a.path).replace(/[^\\]+$/, String(a.newName));
     case "fs_trash": case "fs_delete": case "shred_files": return null;
     case "fs_properties": { const n = find(String(a.path)); return { path: a.path, is_dir: !!n?.dir, size: n && !n.dir ? n.size : 0, files: 1, folders: 0, readonly: false }; }
     case "disk_scan": await wait(250); return { id: ++scanId, root: 0, size: 476.2 * 2 ** 30, alloc: 476.9 * 2 ** 30, nodes: 1284551, errors: 0, millis: 840 };
@@ -167,7 +168,7 @@ export async function mockCall(cmd: string, a: Record<string, unknown>): Promise
     }
     case "remote_pull": case "remote_push": {
       const total = 81503910;
-      for (let i = 1; i <= 10; i++) { await wait(60); emit("transfer://progress", { file: String(a.remote_path ?? a.local), bytes_done: (total * i) / 10, bytes_total: total, bytes_per_sec: 38.2e6 }); }
+      for (let i = 1; i <= 10; i++) { await wait(60); emit("transfer://progress", { file: String(a.remotePath ?? a.local), bytes_done: (total * i) / 10, bytes_total: total, bytes_per_sec: 38.2e6 }); }
       return { files: 1, bytes: total, skipped: [] };
     }
     case "transfer_cancel": return null;

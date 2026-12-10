@@ -9,6 +9,11 @@ export interface Clip {
   cut: boolean;
 }
 
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
 export interface Dialog {
   kind: "confirm" | "prompt";
   title: string;
@@ -22,7 +27,7 @@ export interface Dialog {
 interface UI {
   view: View;
   theme: Theme;
-  toast: { msg: string; error?: boolean; id: number } | null;
+  toast: { msg: string; error?: boolean; id: number; action?: ToastAction } | null;
   dialog: Dialog | null;
   clip: Clip | null;
   quicklook: boolean;
@@ -31,7 +36,7 @@ interface UI {
   refresh: number;
   setView: (v: View) => void;
   setTheme: (t: Theme) => void;
-  say: (msg: string, error?: boolean) => void;
+  say: (msg: string, error?: boolean, action?: ToastAction) => void;
   confirm: (o: { title: string; body?: string; ok: string; danger?: boolean }) => Promise<boolean>;
   prompt: (o: { title: string; initial?: string; ok: string }) => Promise<string | null>;
   closeDialog: () => void;
@@ -56,10 +61,10 @@ export const useUI = create<UI>((set, get) => ({
   refresh: 0,
   setView: (view) => set({ view }),
   setTheme: (theme) => set({ theme }),
-  say: (msg, error) => {
+  say: (msg, error, action) => {
     const id = ++toastId;
-    set({ toast: { msg, error, id } });
-    setTimeout(() => get().toast?.id === id && set({ toast: null }), error ? 5000 : 2800);
+    set({ toast: { msg, error, id, action } });
+    setTimeout(() => get().toast?.id === id && set({ toast: null }), error ? 5000 : action ? 7000 : 2800);
   },
   confirm: (o) => new Promise((resolve) => set({ dialog: { kind: "confirm", ...o, resolve: (v) => resolve(!!v) } })),
   prompt: (o) => new Promise((resolve) => set({ dialog: { kind: "prompt", ...o, resolve: (v) => resolve(v as string | null) } })),

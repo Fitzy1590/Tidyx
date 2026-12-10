@@ -11,6 +11,9 @@ export function Toast() {
     <div className={`toast glass ${t ? "on" : ""}`} role="status" aria-live="polite" style={t?.error ? { borderColor: "rgba(239,68,68,.4)" } : undefined}>
       {t?.error && <Icon name="alert" style={{ color: "var(--red)" }} />}
       <span>{t?.msg}</span>
+      {t?.action && (
+        <button className="btn" style={{ height: 32, padding: "0 12px" }} onClick={t.action.run}>{t.action.label}</button>
+      )}
     </div>
   );
 }

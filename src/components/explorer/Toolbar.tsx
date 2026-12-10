@@ -38,7 +38,7 @@ export function Toolbar({ filter, setFilter }: { filter: string; setFilter: (s: 
         <Icon name="search" size={16} />
         <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter this folder" aria-label="Filter this folder" style={{ background: "none", border: 0, outline: 0, width: 160 }} />
       </label>
-      <button className="iconbtn" aria-label="Refresh" onClick={bump}><Icon name="gauge" /></button>
+      <button className="iconbtn" aria-label="Refresh" title="Refresh" onClick={() => (bump(), useUI.getState().say("Refreshed"))}><Icon name="refresh" /></button>
       <button className={`iconbtn ${dual ? "on" : ""}`} aria-label="Dual pane" aria-pressed={dual} onClick={toggleDual}><Icon name="split" /></button>
     </div>
   );

@@ -69,13 +69,13 @@ pub fn list_dir(path: String) -> Result<Vec<Entry>> {
 }
 
 #[tauri::command]
-pub fn fs_copy(app: AppHandle, srcs: Vec<String>, dst: String, policy_name: String) -> Result<usize> {
+pub fn fs_copy(app: AppHandle, srcs: Vec<String>, dst: String, policy_name: String) -> Result<Vec<(String, String)>> {
     let items = paths(&srcs);
-    let mut n = 0;
+    let mut done = Vec::new();
     let mut res = Ok(());
     for s in &items {
         match explorer::copy(s, Path::new(&dst), policy(&policy_name)) {
-            Ok(Some(_)) => n += 1,
+            Ok(Some(d)) => done.push((s.to_string_lossy().into_owned(), d.to_string_lossy().into_owned())),
             Ok(None) => {}
             Err(e) => {
                 res = Err(e);
@@ -84,17 +84,17 @@ pub fn fs_copy(app: AppHandle, srcs: Vec<String>, dst: String, policy_name: Stri
         }
     }
     log_op(&app, "copy", &items, res.is_ok());
-    res.map(|_| n)
+    res.map(|_| done)
 }
 
 #[tauri::command]
-pub fn fs_move(app: AppHandle, srcs: Vec<String>, dst: String, policy_name: String) -> Result<usize> {
+pub fn fs_move(app: AppHandle, srcs: Vec<String>, dst: String, policy_name: String) -> Result<Vec<(String, String)>> {
     let items = paths(&srcs);
-    let mut n = 0;
+    let mut done = Vec::new();
     let mut res = Ok(());
     for s in &items {
         match explorer::move_to(s, Path::new(&dst), policy(&policy_name)) {
-            Ok(Some(_)) => n += 1,
+            Ok(Some(d)) => done.push((s.to_string_lossy().into_owned(), d.to_string_lossy().into_owned())),
             Ok(None) => {}
             Err(e) => {
                 res = Err(e);
@@ -103,7 +103,16 @@ pub fn fs_move(app: AppHandle, srcs: Vec<String>, dst: String, policy_name: Stri
         }
     }
     log_op(&app, "move", &items, res.is_ok());
-    res.map(|_| n)
+    res.map(|_| done)
+}
+
+/// Undo of a move: `pairs` are (original path, current path).
+#[tauri::command]
+pub fn fs_undo_move(app: AppHandle, pairs: Vec<(String, String)>) -> Result<()> {
+    let items: Vec<PathBuf> = pairs.iter().map(|p| PathBuf::from(&p.1)).collect();
+    let r = pairs.iter().try_for_each(|(orig, cur)| explorer::move_exact(Path::new(cur), Path::new(orig)));
+    log_op(&app, "undo_move", &items, r.is_ok());
+    r
 }
 
 #[tauri::command]

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { loadTabs, saveTabs, useTabs } from "./lib/explorer/tabStore";
 import { call, onEvent } from "./lib/ipc";
+import { undoWithToast } from "./lib/explorer/fsApi";
 import { fmtBytes, fmtRate } from "./lib/format";
 import { useDevices } from "./lib/remote/deviceStore";
 import { useUI, type View } from "./lib/ui";
@@ -40,6 +41,18 @@ export function App() {
   useEffect(() => {
     document.body.dataset.theme = theme;
   }, [theme]);
+
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !useUI.getState().dialog) {
+        e.preventDefault();
+        void undoWithToast();
+      }
+    };
+    addEventListener("keydown", k);
+    return () => removeEventListener("keydown", k);
+  }, []);
 
   useEffect(() => {
     const mq = matchMedia("(max-width: 720px)");
