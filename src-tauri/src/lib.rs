@@ -1,0 +1,68 @@
+mod cmds;
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, AtomicU32};
+use std::sync::{Arc, Mutex};
+use tidyx_core::cleaner::ScanResult;
+use tidyx_core::diag::Diag;
+use tidyx_core::disk::Tree;
+use tidyx_core::remote::adb::AdbDevice;
+
+pub struct AppState {
+    pub scans: Mutex<HashMap<u32, Tree>>,
+    pub next_scan: AtomicU32,
+    pub clean_scans: Mutex<HashMap<String, ScanResult>>,
+    pub device: Mutex<Option<Arc<AdbDevice>>>,
+    pub cancel: Arc<AtomicBool>,
+    pub diag: Diag,
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .manage(AppState {
+            scans: Default::default(),
+            next_scan: AtomicU32::new(1),
+            clean_scans: Default::default(),
+            device: Default::default(),
+            cancel: Arc::new(AtomicBool::new(false)),
+            diag: Diag::new(2000),
+        })
+        .invoke_handler(tauri::generate_handler![
+            cmds::home_dir,
+            cmds::volumes,
+            cmds::list_dir,
+            cmds::fs_copy,
+            cmds::fs_move,
+            cmds::fs_rename,
+            cmds::fs_trash,
+            cmds::fs_delete,
+            cmds::fs_properties,
+            cmds::disk_scan,
+            cmds::disk_children,
+            cmds::disk_ext,
+            cmds::archive_list,
+            cmds::archive_extract,
+            cmds::recent_dests,
+            cmds::cleaner_targets,
+            cmds::cleaner_scan,
+            cmds::cleaner_clean,
+            cmds::rename_plan,
+            cmds::rename_apply,
+            cmds::find_dupes,
+            cmds::shred_files,
+            cmds::speed_bench,
+            cmds::remote_discover,
+            cmds::remote_pair,
+            cmds::remote_connect,
+            cmds::remote_list,
+            cmds::remote_pull,
+            cmds::remote_push,
+            cmds::transfer_cancel,
+            cmds::preview_allow,
+            cmds::preview_text,
+            cmds::diag_set,
+            cmds::diag_export,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running TidyX");
+}

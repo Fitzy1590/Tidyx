@@ -1,0 +1,448 @@
+//! Thin command layer. All logic lives in `tidyx-core`; this file only converts arguments and manages state.
+use crate::AppState;
+use serde::Serialize;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
+use tauri::{AppHandle, Emitter, Manager, State};
+use tidyx_core::archive::{self, ExtractMode};
+use tidyx_core::cleaner::{self, Env, Target};
+use tidyx_core::disk::{self, Child, ExtStat};
+use tidyx_core::error::{AppError, Result};
+use tidyx_core::explorer::{self, Conflict, Entry, Properties};
+use tidyx_core::remote::{self, adb::AdbDevice, RemoteEntry, RemoteFs};
+use tidyx_core::tools::{self, DupGroup, RenamePlan, Rule};
+
+fn paths(v: &[String]) -> Vec<PathBuf> {
+    v.iter().map(PathBuf::from).collect()
+}
+
+fn policy(s: &str) -> Conflict {
+    match s {
+        "overwrite" => Conflict::Overwrite,
+        "rename" => Conflict::Rename,
+        _ => Conflict::Skip,
+    }
+}
+
+fn journal_file(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_local_data_dir().ok().map(|d| d.join("journal").join("ops.jsonl"))
+}
+
+fn log_op(app: &AppHandle, op: &str, items: &[PathBuf], ok: bool) {
+    if let Some(f) = journal_file(app) {
+        let refs: Vec<&Path> = items.iter().map(|p| p.as_path()).collect();
+        let _ = explorer::journal(&f, op, &refs, ok);
+    }
+}
+
+// ---------- explorer ----------
+
+#[tauri::command]
+pub fn home_dir() -> String {
+    std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_else(|_| "/".into())
+}
+
+#[derive(Serialize)]
+pub struct Volume {
+    path: String,
+    name: String,
+    total: u64,
+    free: u64,
+}
+
+#[tauri::command]
+pub fn volumes() -> Vec<Volume> {
+    sysinfo::Disks::new_with_refreshed_list()
+        .iter()
+        .map(|d| Volume {
+            path: d.mount_point().to_string_lossy().into_owned(),
+            name: d.name().to_string_lossy().into_owned(),
+            total: d.total_space(),
+            free: d.available_space(),
+        })
+        .collect()
+}
+
+#[tauri::command]
+pub fn list_dir(path: String) -> Result<Vec<Entry>> {
+    explorer::list_dir(Path::new(&path))
+}
+
+#[tauri::command]
+pub fn fs_copy(app: AppHandle, srcs: Vec<String>, dst: String, policy_name: String) -> Result<usize> {
+    let items = paths(&srcs);
+    let mut n = 0;
+    let mut res = Ok(());
+    for s in &items {
+        match explorer::copy(s, Path::new(&dst), policy(&policy_name)) {
+            Ok(Some(_)) => n += 1,
+            Ok(None) => {}
+            Err(e) => {
+                res = Err(e);
+                break;
+            }
+        }
+    }
+    log_op(&app, "copy", &items, res.is_ok());
+    res.map(|_| n)
+}
+
+#[tauri::command]
+pub fn fs_move(app: AppHandle, srcs: Vec<String>, dst: String, policy_name: String) -> Result<usize> {
+    let items = paths(&srcs);
+    let mut n = 0;
+    let mut res = Ok(());
+    for s in &items {
+        match explorer::move_to(s, Path::new(&dst), policy(&policy_name)) {
+            Ok(Some(_)) => n += 1,
+            Ok(None) => {}
+            Err(e) => {
+                res = Err(e);
+                break;
+            }
+        }
+    }
+    log_op(&app, "move", &items, res.is_ok());
+    res.map(|_| n)
+}
+
+#[tauri::command]
+pub fn fs_rename(app: AppHandle, path: String, new_name: String) -> Result<String> {
+    let r = explorer::rename(Path::new(&path), &new_name);
+    log_op(&app, "rename", &[PathBuf::from(&path)], r.is_ok());
+    r.map(|p| p.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn fs_trash(app: AppHandle, items: Vec<String>) -> Result<()> {
+    let ps = paths(&items);
+    let r = ps.iter().try_for_each(|p| explorer::trash(p));
+    log_op(&app, "trash", &ps, r.is_ok());
+    r
+}
+
+/// Permanent delete. The frontend must confirm first (SPEC §3.1).
+#[tauri::command]
+pub fn fs_delete(app: AppHandle, items: Vec<String>) -> Result<()> {
+    let ps = paths(&items);
+    let r = ps.iter().try_for_each(|p| explorer::delete_permanent(p));
+    log_op(&app, "delete", &ps, r.is_ok());
+    r
+}
+
+#[tauri::command]
+pub fn fs_properties(path: String) -> Result<Properties> {
+    explorer::properties(Path::new(&path))
+}
+
+// ---------- disk ----------
+
+#[derive(Serialize)]
+pub struct ScanInfo {
+    id: u32,
+    root: u32,
+    size: u64,
+    alloc: u64,
+    nodes: usize,
+    errors: u32,
+    millis: u128,
+}
+
+#[tauri::command]
+pub async fn disk_scan(state: State<'_, AppState>, path: String) -> Result<ScanInfo> {
+    let t0 = std::time::Instant::now();
+    let tree = tauri::async_runtime::spawn_blocking(move || disk::scan_dir(Path::new(&path)))
+        .await
+        .map_err(|e| AppError::new("join", e.to_string()))?;
+    let id = state.next_scan.fetch_add(1, Ordering::Relaxed);
+    let info = ScanInfo { id, root: 0, size: tree.nodes[0].size, alloc: tree.nodes[0].alloc, nodes: tree.nodes.len(), errors: tree.errors, millis: t0.elapsed().as_millis() };
+    state.scans.lock().unwrap().insert(id, tree);
+    Ok(info)
+}
+
+#[tauri::command]
+pub fn disk_children(state: State<'_, AppState>, scan: u32, node: u32, limit: usize) -> Result<Vec<Child>> {
+    let g = state.scans.lock().unwrap();
+    let t = g.get(&scan).ok_or_else(|| AppError::new("no_scan", "unknown scan id"))?;
+    Ok(t.top_children(node, limit))
+}
+
+#[tauri::command]
+pub fn disk_ext(state: State<'_, AppState>, scan: u32) -> Result<std::collections::HashMap<String, ExtStat>> {
+    let g = state.scans.lock().unwrap();
+    Ok(g.get(&scan).ok_or_else(|| AppError::new("no_scan", "unknown scan id"))?.ext.clone())
+}
+
+// ---------- archive ----------
+
+fn recents_file(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_config_dir().ok().map(|d| d.join("recent_dests.json"))
+}
+
+#[tauri::command]
+pub fn recent_dests(app: AppHandle) -> Vec<String> {
+    recents_file(&app).and_then(|f| std::fs::read_to_string(f).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+}
+
+#[derive(Serialize)]
+pub struct ArchiveInfo {
+    format: archive::Format,
+    items: Vec<archive::Item>,
+    total_bytes: u64,
+}
+
+#[tauri::command]
+pub fn archive_list(path: String, password: Option<String>) -> Result<ArchiveInfo> {
+    let (format, items) = archive::list(Path::new(&path), password.as_deref())?;
+    let total_bytes = items.iter().map(|i| i.size).sum();
+    Ok(ArchiveInfo { format, items, total_bytes })
+}
+
+#[derive(Serialize)]
+pub struct ExtractResult {
+    dest: String,
+    report: archive::Report,
+}
+
+#[tauri::command]
+pub fn archive_extract(app: AppHandle, path: String, base: String, mode: String, password: Option<String>) -> Result<ExtractResult> {
+    let (_, items) = archive::list(Path::new(&path), password.as_deref())?;
+    let mode = match mode.as_str() {
+        "here" => ExtractMode::Here,
+        "folder" => ExtractMode::ToFolder,
+        _ => ExtractMode::Smart,
+    };
+    let dest = archive::dest_dir(mode, Path::new(&path), Path::new(&base), &items);
+    let report = archive::extract(Path::new(&path), &dest, password.as_deref())?;
+    if let Some(f) = recents_file(&app) {
+        let mut r = recent_dests(app.clone());
+        r.retain(|x| x != &base);
+        r.insert(0, base);
+        r.truncate(10);
+        if let Some(d) = f.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let _ = std::fs::write(f, serde_json::to_string(&r).unwrap_or_default());
+    }
+    Ok(ExtractResult { dest: dest.to_string_lossy().into_owned(), report })
+}
+
+// ---------- cleaner ----------
+
+fn env() -> Env {
+    let p = |k: &str| std::env::var_os(k).map(PathBuf::from);
+    Env { temp: p("TEMP").or_else(|| p("TMPDIR")), local_app_data: p("LOCALAPPDATA"), windir: p("WINDIR"), android_shared: None }
+}
+
+fn running(name: &str) -> bool {
+    let mut sys = sysinfo::System::new();
+    sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+    let found = sys.processes().values().any(|p| p.name().to_string_lossy().eq_ignore_ascii_case(name));
+    found
+}
+
+#[derive(Serialize)]
+pub struct TargetInfo {
+    #[serde(flatten)]
+    target: Target,
+    default_on: bool,
+    needs_second_confirm: bool,
+}
+
+#[tauri::command]
+pub fn cleaner_targets() -> Vec<TargetInfo> {
+    cleaner::registry(&env()).into_iter().map(|t| TargetInfo { default_on: t.default_on(), needs_second_confirm: t.needs_second_confirm(), target: t }).collect()
+}
+
+#[tauri::command]
+pub fn cleaner_scan(state: State<'_, AppState>, ids: Vec<String>) -> Vec<(String, u64, usize, Option<String>)> {
+    let mut out = Vec::new();
+    for t in cleaner::registry(&env()).into_iter().filter(|t| ids.contains(&t.id)) {
+        let r = cleaner::scan(&t, &running);
+        out.push((t.id.clone(), r.bytes, r.files.len(), r.blocked_by.clone()));
+        state.clean_scans.lock().unwrap().insert(t.id.clone(), r);
+    }
+    out
+}
+
+/// Cleans only targets that were scanned first (dry-run before delete, SPEC §3.2).
+#[tauri::command]
+pub fn cleaner_clean(app: AppHandle, state: State<'_, AppState>, ids: Vec<String>) -> Result<cleaner::CleanReport> {
+    let mut total = cleaner::CleanReport::default();
+    for t in cleaner::registry(&env()).into_iter().filter(|t| ids.contains(&t.id)) {
+        let scanned = state.clean_scans.lock().unwrap().remove(&t.id).ok_or_else(|| AppError::new("not_scanned", "scan this target before cleaning"))?;
+        let files: Vec<PathBuf> = scanned.files.iter().map(|f| f.0.clone()).collect();
+        let r = cleaner::clean(&t, &scanned);
+        log_op(&app, "clean", &files, r.is_ok());
+        let r = r?;
+        total.deleted += r.deleted;
+        total.bytes += r.bytes;
+        total.skipped += r.skipped;
+    }
+    Ok(total)
+}
+
+// ---------- tools ----------
+
+#[tauri::command]
+pub fn rename_plan(files: Vec<String>, find: Option<String>, replace: String) -> Result<Vec<RenamePlan>> {
+    tools::plan(&paths(&files), &Rule { find: find.filter(|f| !f.is_empty()), replace })
+}
+
+#[tauri::command]
+pub fn rename_apply(app: AppHandle, plans: Vec<RenamePlan>) -> Result<usize> {
+    let r = tools::apply(&plans);
+    let from: Vec<PathBuf> = plans.iter().map(|p| p.from.clone()).collect();
+    log_op(&app, "batch_rename", &from, r.is_ok());
+    r
+}
+
+#[tauri::command]
+pub async fn find_dupes(roots: Vec<String>) -> Result<Vec<DupGroup>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let rs = paths(&roots);
+        let refs: Vec<&Path> = rs.iter().map(|p| p.as_path()).collect();
+        tools::find_duplicates(&refs)
+    })
+    .await
+    .map_err(|e| AppError::new("join", e.to_string()))?
+}
+
+/// Irreversible. The frontend must confirm and show the SSD warning first.
+#[tauri::command]
+pub fn shred_files(app: AppHandle, items: Vec<String>, passes: u32) -> Result<()> {
+    let ps = paths(&items);
+    let r = ps.iter().try_for_each(|p| tools::shred(p, passes));
+    log_op(&app, "shred", &ps, r.is_ok());
+    r
+}
+
+#[tauri::command]
+pub async fn speed_bench(dir: String, size_mb: u64, ops: u32) -> Result<tools::Bench> {
+    tauri::async_runtime::spawn_blocking(move || tools::bench(Path::new(&dir), size_mb, ops))
+        .await
+        .map_err(|e| AppError::new("join", e.to_string()))?
+}
+
+// ---------- remote ----------
+
+#[derive(Serialize)]
+pub struct Found {
+    name: String,
+    addr: String,
+}
+
+#[tauri::command]
+pub async fn remote_discover(timeout_ms: u64) -> Result<Vec<Found>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut svc = adb_client::mdns::MDNSDiscoveryService::new().map_err(|e| AppError::new("mdns", e.to_string()))?;
+        let (tx, rx) = std::sync::mpsc::channel();
+        svc.start(tx).map_err(|e| AppError::new("mdns", e.to_string()))?;
+        let end = std::time::Instant::now() + std::time::Duration::from_millis(timeout_ms);
+        let mut out: Vec<Found> = Vec::new();
+        while let Some(left) = end.checked_duration_since(std::time::Instant::now()) {
+            let Ok(d) = rx.recv_timeout(left) else { break };
+            for ip in d.addresses() {
+                let addr = format!("{ip}:{}", d.port());
+                if !out.iter().any(|f| f.addr == addr) {
+                    out.push(Found { name: d.fullname.clone(), addr });
+                }
+            }
+        }
+        let _ = svc.shutdown();
+        Ok(out)
+    })
+    .await
+    .map_err(|e| AppError::new("join", e.to_string()))?
+}
+
+/// Needs an `adb` server running on this PC (adb_client cannot pair natively).
+#[tauri::command]
+pub fn remote_pair(pairing_addr: String, code: String) -> Result<()> {
+    let adb = "127.0.0.1:5037".parse().map_err(|_| AppError::new("addr", "bad adb server address"))?;
+    let dev = pairing_addr.parse().map_err(|_| AppError::new("addr", "pairing address must look like 192.168.1.5:41029"))?;
+    remote::adb::pair_via_server(adb, dev, &code)
+}
+
+fn dev(state: &State<'_, AppState>) -> Result<std::sync::Arc<AdbDevice>> {
+    state.device.lock().unwrap().clone().ok_or_else(|| AppError::new("not_connected", "no device connected"))
+}
+
+#[tauri::command]
+pub async fn remote_connect(state: State<'_, AppState>, addr: String) -> Result<()> {
+    let a: std::net::SocketAddr = addr.parse().map_err(|_| AppError::new("addr", "address must look like 192.168.1.5:5555"))?;
+    let d = tauri::async_runtime::spawn_blocking(move || AdbDevice::connect(a)).await.map_err(|e| AppError::new("join", e.to_string()))??;
+    *state.device.lock().unwrap() = Some(std::sync::Arc::new(d));
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn remote_list(state: State<'_, AppState>, path: String) -> Result<Vec<RemoteEntry>> {
+    let d = dev(&state)?;
+    tauri::async_runtime::spawn_blocking(move || d.list(&path)).await.map_err(|e| AppError::new("join", e.to_string()))?
+}
+
+#[tauri::command]
+pub async fn remote_pull(app: AppHandle, state: State<'_, AppState>, remote_path: String, is_dir: bool, local_dir: String) -> Result<remote::Summary> {
+    let d = dev(&state)?;
+    state.cancel.store(false, Ordering::Relaxed);
+    let cancel = state.cancel.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        remote::pull_tree(&*d, &remote_path, is_dir, Path::new(&local_dir), &cancel, |p| {
+            let _ = app.emit("transfer://progress", p);
+        })
+    })
+    .await
+    .map_err(|e| AppError::new("join", e.to_string()))?
+}
+
+#[tauri::command]
+pub async fn remote_push(app: AppHandle, state: State<'_, AppState>, local: String, remote_dir: String) -> Result<remote::Summary> {
+    let d = dev(&state)?;
+    state.cancel.store(false, Ordering::Relaxed);
+    let cancel = state.cancel.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        remote::push_tree(&*d, Path::new(&local), &remote_dir, &cancel, |p| {
+            let _ = app.emit("transfer://progress", p);
+        })
+    })
+    .await
+    .map_err(|e| AppError::new("join", e.to_string()))?
+}
+
+#[tauri::command]
+pub fn transfer_cancel(state: State<'_, AppState>) {
+    state.cancel.store(true, Ordering::Relaxed);
+}
+
+// ---------- preview ----------
+
+/// Lets the asset protocol serve exactly this file (no blanket scope).
+#[tauri::command]
+pub fn preview_allow(app: AppHandle, path: String) -> Result<()> {
+    app.asset_protocol_scope().allow_file(&path).map_err(|e| AppError::new("scope", e.to_string()))
+}
+
+#[tauri::command]
+pub fn preview_text(path: String, max_bytes: usize) -> Result<String> {
+    use std::io::Read;
+    let mut buf = Vec::new();
+    std::fs::File::open(&path)?.take(max_bytes as u64).read_to_end(&mut buf)?;
+    if buf.contains(&0) {
+        return Err(AppError::new("binary", "file looks binary"));
+    }
+    Ok(String::from_utf8_lossy(&buf).into_owned())
+}
+
+// ---------- diagnostics ----------
+
+#[tauri::command]
+pub fn diag_set(state: State<'_, AppState>, on: bool) {
+    state.diag.set_enabled(on);
+}
+
+#[tauri::command]
+pub fn diag_export(state: State<'_, AppState>, settings: serde_json::Value) -> String {
+    let os = format!("{} {}", std::env::consts::OS, std::env::consts::ARCH);
+    state.diag.export(&[("app", "TidyX 0.1.0"), ("os", &os)], &settings)
+}

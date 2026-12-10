@@ -1,0 +1,72 @@
+import { create } from "zustand";
+
+export type View = "explorer" | "remote" | "disk" | "cleaner" | "tools";
+export type Theme = "glass" | "mica" | "neu";
+
+export interface Clip {
+  paths: string[];
+  dirs: boolean[];
+  cut: boolean;
+}
+
+export interface Dialog {
+  kind: "confirm" | "prompt";
+  title: string;
+  body?: string;
+  initial?: string;
+  ok: string;
+  danger?: boolean;
+  resolve: (v: unknown) => void;
+}
+
+interface UI {
+  view: View;
+  theme: Theme;
+  toast: { msg: string; error?: boolean; id: number } | null;
+  dialog: Dialog | null;
+  clip: Clip | null;
+  quicklook: boolean;
+  extract: { path: string; size: number } | null;
+  props: string | null;
+  refresh: number;
+  setView: (v: View) => void;
+  setTheme: (t: Theme) => void;
+  say: (msg: string, error?: boolean) => void;
+  confirm: (o: { title: string; body?: string; ok: string; danger?: boolean }) => Promise<boolean>;
+  prompt: (o: { title: string; initial?: string; ok: string }) => Promise<string | null>;
+  closeDialog: () => void;
+  setClip: (c: Clip | null) => void;
+  setQuicklook: (b: boolean) => void;
+  setExtract: (e: UI["extract"]) => void;
+  setProps: (p: string | null) => void;
+  bump: () => void;
+}
+
+let toastId = 0;
+
+export const useUI = create<UI>((set, get) => ({
+  view: "explorer",
+  theme: "glass",
+  toast: null,
+  dialog: null,
+  clip: null,
+  quicklook: false,
+  extract: null,
+  props: null,
+  refresh: 0,
+  setView: (view) => set({ view }),
+  setTheme: (theme) => set({ theme }),
+  say: (msg, error) => {
+    const id = ++toastId;
+    set({ toast: { msg, error, id } });
+    setTimeout(() => get().toast?.id === id && set({ toast: null }), error ? 5000 : 2800);
+  },
+  confirm: (o) => new Promise((resolve) => set({ dialog: { kind: "confirm", ...o, resolve: (v) => resolve(!!v) } })),
+  prompt: (o) => new Promise((resolve) => set({ dialog: { kind: "prompt", ...o, resolve: (v) => resolve(v as string | null) } })),
+  closeDialog: () => set({ dialog: null }),
+  setClip: (clip) => set({ clip }),
+  setQuicklook: (quicklook) => set({ quicklook }),
+  setExtract: (extract) => set({ extract }),
+  setProps: (props) => set({ props }),
+  bump: () => set((s) => ({ refresh: s.refresh + 1 })),
+}));

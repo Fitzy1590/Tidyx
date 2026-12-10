@@ -25,6 +25,15 @@ pub struct ExtStat {
     pub bytes: u64,
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct Child {
+    pub id: u32,
+    pub name: String,
+    pub size: u64,
+    pub alloc: u64,
+    pub is_dir: bool,
+}
+
 pub const NO_PARENT: u32 = u32::MAX;
 
 #[derive(Default)]
@@ -102,6 +111,19 @@ impl Tree {
         (0..self.nodes.len() as u32).filter(move |&i| self.nodes[i as usize].parent == id)
     }
 
+    /// Largest children of a folder, for zoomable treemaps. Scans all nodes: fine up to a few million.
+    pub fn top_children(&self, id: u32, n: usize) -> Vec<Child> {
+        let mut v: Vec<u32> = self.children(id).collect();
+        v.sort_by(|&a, &b| self.nodes[b as usize].size.cmp(&self.nodes[a as usize].size));
+        v.truncate(n);
+        v.into_iter()
+            .map(|i| {
+                let nd = self.nodes[i as usize];
+                Child { id: i, name: self.name(i).to_owned(), size: nd.size, alloc: nd.alloc, is_dir: nd.is_dir }
+            })
+            .collect()
+    }
+
     /// Slices of at most `n` nodes, for streaming to the UI (ARCHITECTURE §3).
     pub fn chunks(&self, n: usize) -> std::slice::Chunks<'_, Node> {
         self.nodes.chunks(n)
@@ -126,5 +148,8 @@ mod tests {
         assert_eq!(t.names.len(), 4, "a.txt interned once");
         assert_eq!(t.ext["txt"], ExtStat { count: 3, bytes: 16 });
         assert_eq!(t.path(2, '\\'), "r\\d\\a.txt");
+        let top = t.top_children(0, 1);
+        assert_eq!((top[0].name.as_str(), top[0].size), ("d", 15));
+        assert_eq!(t.top_children(0, 10).len(), 2);
     }
 }

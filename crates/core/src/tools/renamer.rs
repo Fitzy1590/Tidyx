@@ -1,6 +1,6 @@
 use crate::error::{AppError, Result};
 use regex::Regex;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -12,7 +12,7 @@ pub struct Rule {
     pub replace: String,
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Conflict {
     /// Another file in this batch gets the same new name.
     Duplicate,
@@ -21,7 +21,7 @@ pub enum Conflict {
     InvalidName,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RenamePlan {
     pub from: PathBuf,
     pub to: PathBuf,

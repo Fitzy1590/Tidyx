@@ -1,0 +1,113 @@
+// Mirrors the serde output of tidyx-core. Keep in sync with crates/core.
+export interface Entry {
+  name: string;
+  size: number;
+  is_dir: boolean;
+  is_symlink: boolean;
+  modified: number | null;
+}
+export interface Volume {
+  path: string;
+  name: string;
+  total: number;
+  free: number;
+}
+export interface Properties {
+  path: string;
+  is_dir: boolean;
+  size: number;
+  files: number;
+  folders: number;
+  readonly: boolean;
+}
+export interface Child {
+  id: number;
+  name: string;
+  size: number;
+  alloc: number;
+  is_dir: boolean;
+}
+export interface ScanInfo {
+  id: number;
+  root: number;
+  size: number;
+  alloc: number;
+  nodes: number;
+  errors: number;
+  millis: number;
+}
+export type ExtStats = Record<string, { count: number; bytes: number }>;
+export type ArchiveFormat = "Zip" | "SevenZ" | "Rar" | "Tar" | "TarGz" | "Gz" | "Iso";
+export interface ArchiveItem {
+  path: string;
+  size: number;
+  is_dir: boolean;
+}
+export interface ArchiveInfo {
+  format: ArchiveFormat;
+  items: ArchiveItem[];
+  total_bytes: number;
+}
+export type Risk = "Safe" | "Caution" | "Advanced";
+export interface Target {
+  id: string;
+  label: string;
+  platform: "Windows" | "Android";
+  risk: Risk;
+  needs_admin: boolean;
+  blocking_process: string | null;
+  note: string | null;
+  default_on: boolean;
+  needs_second_confirm: boolean;
+}
+/** [target id, bytes, file count, blocked-by process] */
+export type CleanScan = [string, number, number, string | null];
+export interface CleanReport {
+  deleted: number;
+  bytes: number;
+  skipped: number;
+}
+export interface RenamePlan {
+  from: string;
+  to: string;
+  changed: boolean;
+  conflict: "Duplicate" | "Exists" | "InvalidName" | null;
+}
+export interface DupGroup {
+  size: number;
+  sha256: string;
+  paths: string[];
+}
+export interface Bench {
+  seq_write_mbps: number;
+  seq_read_mbps: number;
+  rand4k_read_iops: number;
+  rand4k_write_iops: number;
+  approximate: boolean;
+}
+export interface RemoteEntry {
+  name: string;
+  is_dir: boolean;
+  size: number;
+  modified: number;
+}
+export interface Progress {
+  file: string;
+  bytes_done: number;
+  bytes_total: number;
+  bytes_per_sec: number;
+}
+export interface Summary {
+  files: number;
+  bytes: number;
+  skipped: string[];
+}
+export interface Found {
+  name: string;
+  addr: string;
+}
+export interface AppError {
+  code: string;
+  message: string;
+  path?: string | null;
+}

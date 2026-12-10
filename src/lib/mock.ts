@@ -1,0 +1,180 @@
+// Browser-only stand-in for the Rust commands. Never bundled into Tauri runs (dynamic import in ipc.ts).
+import type { Entry } from "./types";
+
+type Node = { dir: true; kids: Record<string, Node> } | { dir: false; size: number; mtime: number };
+const f = (size: number, d = 0): Node => ({ dir: false, size, mtime: 1765350000 - d * 86400 });
+const d = (kids: Record<string, Node> = {}): Node => ({ dir: true, kids });
+
+const root: Record<string, Node> = {
+  "C:\\": d({
+    Users: d({
+      fitz: d({
+        Downloads: d({
+          "platform-tools": d({ "adb.exe": f(6.4e6, 4) }),
+          "tidyx-assets.7z": f(248119202),
+          "Ubuntu-24.04-desktop-amd64.iso": f(6114656256, 12),
+          "kodi-21.1-arm64.apk": f(81503910, 2),
+          "invoice-2026-11.pdf": f(184211, 6),
+          "photos-oct.zip": f(1832401221, 8),
+          "setup-notes.md": f(4120, 1),
+          "wallpaper-dune.jpg": f(6821044, 3),
+          "ProjectFiles.rar": f(512033116, 20),
+          "meeting.mp4": f(903114220, 5),
+        }),
+        Documents: d({ "README.md": f(2011, 7), "budget.json": f(8112, 2) }),
+        Pictures: d({ "aurora.png": f(4120433, 14), "dune.jpg": f(6821044, 3) }),
+        Videos: d(),
+        Desktop: d(),
+      }),
+    }),
+    dev: d({
+      tidyx: d({
+        src: d({ "main.tsx": f(1200), "App.tsx": f(5400) }),
+        "package.json": f(1422),
+        "SPEC.md": f(11920),
+      }),
+    }),
+    Windows: d({ System32: d(), Temp: d() }),
+    "Program Files": d(),
+  }),
+  "D:\\": d({ Media: d(), Backups: d() }),
+};
+
+const BIG = "C:\\dev\\tidyx\\node_modules";
+const BIG_N = 100_000;
+
+function find(path: string): Node | null {
+  const parts = path.split("\\").filter(Boolean);
+  const drive = parts.shift();
+  let n: Node | undefined = root[`${drive}\\`] ?? undefined;
+  for (const p of parts) {
+    if (!n || !n.dir) return null;
+    n = n.kids[p];
+  }
+  return n ?? null;
+}
+
+function listLocal(path: string): Entry[] {
+  if (path === BIG) {
+    return Array.from({ length: BIG_N }, (_, i) => ({
+      name: `module-${(i * 7919 % 99991).toString(36)}-${i}.js`,
+      size: 120 + ((i * 2654435761) % 240000),
+      is_dir: false,
+      is_symlink: false,
+      modified: 1765350000 - (i % 60) * 86400,
+    }));
+  }
+  if (path === "C:\\dev\\tidyx") {
+    const base = listKids(find(path));
+    return [{ name: "node_modules", size: 0, is_dir: true, is_symlink: false, modified: 1765350000 }, ...base];
+  }
+  const n = find(path);
+  if (!n || !n.dir) throw { code: "io", message: `cannot open ${path}` };
+  return listKids(n);
+}
+
+function listKids(n: Node | null): Entry[] {
+  if (!n || !n.dir) return [];
+  return Object.entries(n.kids)
+    .map(([name, k]) => ({ name, size: k.dir ? 0 : k.size, is_dir: k.dir, is_symlink: false, modified: k.dir ? 1765350000 : k.mtime }))
+    .sort((a, b) => Number(b.is_dir) - Number(a.is_dir) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+}
+
+const remote: Record<string, Node> = {
+  "/sdcard": d({
+    Download: d({ "kodi-21.1-arm64.apk": f(81503910) }),
+    DCIM: d({ Camera: d({ "IMG_0412.jpg": f(3.1e6), "VID_0007.mp4": f(412e6) }) }),
+    Movies: d({ "trip-2026.mp4": f(2147483648) }),
+    Music: d(),
+    Android: d(),
+  }),
+};
+
+const listeners = new Map<string, Set<(p: unknown) => void>>();
+export async function mockListen(name: string, fn: (p: unknown) => void) {
+  if (!listeners.has(name)) listeners.set(name, new Set());
+  listeners.get(name)!.add(fn);
+  return () => listeners.get(name)!.delete(fn);
+}
+const emit = (name: string, p: unknown) => listeners.get(name)?.forEach((fn) => fn(p));
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+let scanId = 0;
+const sizes: Record<string, number> = {
+  Users: 109e9, "Program Files": 115e9, Windows: 24e9, dev: 23e9, "pagefile.sys": 17e9, "hiberfil.sys": 11e9,
+};
+const cleaner = [
+  { id: "win.temp", label: "Temporary files", platform: "Windows", risk: "Safe", needs_admin: false, blocking_process: null, note: null, default_on: true, needs_second_confirm: false, bytes: 2788411392, files: 4120 },
+  { id: "win.thumbs", label: "Thumbnail cache", platform: "Windows", risk: "Caution", needs_admin: false, blocking_process: "explorer.exe", note: "Explorer restarts afterwards", default_on: true, needs_second_confirm: false, bytes: 412090368, files: 8 },
+  { id: "browser.chrome", label: "Chrome cache", platform: "Windows", risk: "Safe", needs_admin: false, blocking_process: "chrome.exe", note: null, default_on: true, needs_second_confirm: false, bytes: 1288490189, files: 9100 },
+  { id: "browser.firefox", label: "Firefox cache", platform: "Windows", risk: "Safe", needs_admin: false, blocking_process: "firefox.exe", note: null, default_on: true, needs_second_confirm: false, bytes: 388972544, files: 2200, blocked: "firefox.exe" },
+  { id: "win.update", label: "Windows Update downloads", platform: "Windows", risk: "Advanced", needs_admin: true, blocking_process: null, note: "Needs administrator. Stop the Windows Update service first", default_on: false, needs_second_confirm: true, bytes: 3435973837, files: 311 },
+] as const;
+
+export async function mockCall(cmd: string, a: Record<string, unknown>): Promise<unknown> {
+  await wait(5);
+  switch (cmd) {
+    case "home_dir": return "C:\\Users\\fitz";
+    case "volumes": return [
+      { path: "C:\\", name: "System", total: 931.5 * 2 ** 30, free: 455.3 * 2 ** 30 },
+      { path: "D:\\", name: "Data", total: 1863 * 2 ** 30, free: 660 * 2 ** 30 },
+    ];
+    case "list_dir": return listLocal(String(a.path));
+    case "fs_copy": case "fs_move": return (a.srcs as string[]).length;
+    case "fs_rename": return String(a.path).replace(/[^\\]+$/, String(a.new_name));
+    case "fs_trash": case "fs_delete": case "shred_files": return null;
+    case "fs_properties": { const n = find(String(a.path)); return { path: a.path, is_dir: !!n?.dir, size: n && !n.dir ? n.size : 0, files: 1, folders: 0, readonly: false }; }
+    case "disk_scan": await wait(250); return { id: ++scanId, root: 0, size: 476.2 * 2 ** 30, alloc: 476.9 * 2 ** 30, nodes: 1284551, errors: 0, millis: 840 };
+    case "disk_children": {
+      const names = ["Program Files", "Users", "Windows", "dev", "pagefile.sys", "hiberfil.sys", "Documents"];
+      const node = Number(a.node);
+      return names.map((n, i) => ({ id: node * 10 + i + 1, name: node === 0 ? n : `${n}-${node}`, size: (sizes[n] ?? 2e9) / (node + 1) * (1 - i * 0.04), alloc: 0, is_dir: !n.includes(".") })).slice(0, Number(a.limit));
+    }
+    case "disk_ext": return { mp4: { count: 410, bytes: 65e9 }, exe: { count: 12000, bytes: 115e9 }, dll: { count: 80000, bytes: 51e9 }, jpg: { count: 21000, bytes: 25e9 }, zip: { count: 90, bytes: 7e9 } };
+    case "archive_list": return { format: "SevenZ", items: ["DCIM/a.jpg", "DCIM/b.jpg", "notes.txt"].map((p, i) => ({ path: p, size: 2e6 + i, is_dir: false })), total_bytes: 4e6 };
+    case "archive_extract": emit("transfer://progress", { file: String(a.path), bytes_done: 1, bytes_total: 1, bytes_per_sec: 1e8 }); return { dest: `${a.base}\\out`, report: { files: 3, bytes: 4e6, skipped_links: 0 } };
+    case "recent_dests": return ["C:\\Users\\fitz\\Downloads", "D:\\Media\\Movies", "D:\\Backups\\2026"];
+    case "cleaner_targets": return cleaner.map(({ bytes: _b, files: _f, ...t }) => t);
+    case "cleaner_scan": return cleaner.filter((c) => (a.ids as string[]).includes(c.id)).map((c) => [c.id, "blocked" in c ? 0 : c.bytes, c.files, "blocked" in c ? c.blocked : null]);
+    case "cleaner_clean": return { deleted: 12000, bytes: 4.6e9, skipped: 3 };
+    case "rename_plan": {
+      const files = a.files as string[];
+      let n = 0;
+      const rx = a.find ? new RegExp(String(a.find), "i") : null;
+      return files.map((p) => {
+        const name = p.split("\\").pop()!;
+        if (rx && !rx.test(name)) return { from: p, to: p, changed: false, conflict: null };
+        n++;
+        const nn = (rx ? name.replace(rx, String(a.replace)) : String(a.replace)).replace(/\{n:(\d+)\}/g, (_, w) => String(n).padStart(+w, "0")).replace("{name}", name);
+        return { from: p, to: p.replace(/[^\\]+$/, nn), changed: nn !== name, conflict: null };
+      });
+    }
+    case "rename_apply": return (a.plans as { changed: boolean }[]).filter((p) => p.changed).length;
+    case "find_dupes": await wait(200); return [
+      { size: 3.8e9, sha256: "9f2c41ab77d0e5c1", paths: ["C:\\Users\\fitz\\Videos\\wedding-4k.mp4", "D:\\Backups\\2026\\Videos\\wedding-4k.mp4"] },
+      { size: 6.8e6, sha256: "13aa0c9e5b22f7d4", paths: ["C:\\Users\\fitz\\Pictures\\dune.jpg", "C:\\Users\\fitz\\Downloads\\wallpaper-dune.jpg"] },
+    ];
+    case "speed_bench": await wait(400); return { seq_write_mbps: 2410, seq_read_mbps: 6921, rand4k_read_iops: 88400, rand4k_write_iops: 24100, approximate: true };
+    case "remote_discover": await wait(300); return [{ name: "adb-PIXEL9-x4k2._adb-tls-connect._tcp.local.", addr: "192.168.1.42:37115" }, { name: "adb-BRAVIA-q9._adb-tls-connect._tcp.local.", addr: "192.168.1.57:5555" }];
+    case "remote_pair": await wait(300); if (a.code !== "482916") throw { code: "adb", message: "Wrong pairing code" }; return null;
+    case "remote_connect": await wait(200); return null;
+    case "remote_list": {
+      const parts = String(a.path).split("/").filter(Boolean);
+      let n: Node | undefined = remote[`/${parts[0]}`];
+      for (const p of parts.slice(1)) n = n && n.dir ? n.kids[p] : undefined;
+      if (!n || !n.dir) throw { code: "adb", message: "no such folder" };
+      return Object.entries(n.kids).map(([name, k]) => ({ name, is_dir: k.dir, size: k.dir ? 0 : k.size, modified: k.dir ? 1765350000 : k.mtime }));
+    }
+    case "remote_pull": case "remote_push": {
+      const total = 81503910;
+      for (let i = 1; i <= 10; i++) { await wait(60); emit("transfer://progress", { file: String(a.remote_path ?? a.local), bytes_done: (total * i) / 10, bytes_total: total, bytes_per_sec: 38.2e6 }); }
+      return { files: 1, bytes: total, skipped: [] };
+    }
+    case "transfer_cancel": return null;
+    case "preview_allow": return null;
+    case "preview_text": return `// ${a.path}\nuse std::fs;\n\npub fn list_dir(path: &str) -> std::io::Result<Vec<String>> {\n    Ok(fs::read_dir(path)?.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())\n}\n`;
+    case "diag_set": return null;
+    case "diag_export": return "TidyX diagnostic package\napp: TidyX 0.1.0 (mock)\n";
+    default: throw { code: "mock", message: `mock: unknown command ${cmd}` };
+  }
+}

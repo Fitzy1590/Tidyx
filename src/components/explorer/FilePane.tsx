@@ -1,0 +1,305 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { activeTab, paneTab, useTabs, type Pane, type SortKey } from "../../lib/explorer/tabStore";
+import { dropItems, isRemote, listPath, paste, type DragItem } from "../../lib/explorer/fsApi";
+import { call, errMessage } from "../../lib/ipc";
+import { fmtBytes, fmtDate, joinPath, leafName, parentPath } from "../../lib/format";
+import { useUI } from "../../lib/ui";
+import type { Entry } from "../../lib/types";
+import { FileTypeIcon, Icon, isArchive, kindOf } from "../Icon";
+import { ContextMenu, type MenuItem } from "./ContextMenu";
+
+export const DRAG_MIME = "application/x-tidyx";
+const cache = new Map<string, Entry[]>();
+
+export function readDrag(e: React.DragEvent): DragItem[] | null {
+  const raw = e.dataTransfer.getData(DRAG_MIME);
+  try {
+    return raw ? (JSON.parse(raw) as DragItem[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function sortEntries(list: Entry[], sort: { key: SortKey; asc: boolean }): Entry[] {
+  const dir = sort.asc ? 1 : -1;
+  const cmp = (a: Entry, b: Entry) =>
+    sort.key === "size" ? a.size - b.size : sort.key === "modified" ? (a.modified ?? 0) - (b.modified ?? 0) : a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+  return [...list].sort((a, b) => Number(b.is_dir) - Number(a.is_dir) || cmp(a, b) * dir);
+}
+
+export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
+  const tab = useTabs((s) => paneTab(s, pane));
+  const dual = useTabs((s) => s.dual);
+  const focus = useTabs((s) => s.focus);
+  const st = useTabs.getState;
+  const refresh = useUI((s) => s.refresh);
+  const ui = useUI;
+  const path = tab.path;
+
+  const [entries, setEntries] = useState<Entry[]>(() => cache.get(path) ?? []);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(!cache.has(path));
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [dropOn, setDropOn] = useState<string | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const anchor = useRef(0);
+  const coarse = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
+  const rowH = coarse ? 44 : 36;
+
+  // Stale-while-revalidate: show the cached listing at once, then refresh it.
+  useEffect(() => {
+    let alive = true;
+    const hit = cache.get(path);
+    if (hit) {
+      setEntries(hit);
+      setLoading(false);
+    } else setLoading(true);
+    setError(null);
+    if (!path) return;
+    listPath(path)
+      .then((e) => {
+        if (!alive) return;
+        cache.set(path, e);
+        setEntries(e);
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (!alive) return;
+        setError(errMessage(err));
+        setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [path, refresh]);
+
+  const rows = useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    return sortEntries(q ? entries.filter((e) => e.name.toLowerCase().includes(q)) : entries, tab.sort);
+  }, [entries, filter, tab.sort]);
+
+  const v = useVirtualizer({ count: rows.length, getScrollElement: () => scroller.current, estimateSize: () => rowH, overscan: 12 });
+
+  useLayoutEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = tab.scroll;
+    // restore only when the folder changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path, loading]);
+
+  const selected = useMemo(() => new Set(tab.selection), [tab.selection]);
+  const sel = rows.filter((r) => selected.has(r.name));
+  const items = (list: Entry[]): DragItem[] => list.map((e) => ({ path: joinPath(path, e.name), is_dir: e.is_dir }));
+  const remote = isRemote(path);
+
+  const say = ui.getState().say;
+  const run = async (p: Promise<string | unknown>, okMsg?: string) => {
+    try {
+      const r = await p;
+      say(okMsg ?? (typeof r === "string" ? r : "Done"));
+      ui.getState().bump();
+    } catch (e) {
+      say(errMessage(e), true);
+    }
+  };
+
+  const setSel = (names: string[]) => st().setSelection(pane, names);
+  const open = (e: Entry) => {
+    if (e.is_dir) st().navigate(pane, joinPath(path, e.name));
+    else if (isArchive(e.name) && !remote) ui.getState().setExtract({ path: joinPath(path, e.name), size: e.size });
+    else ui.getState().setQuicklook(true);
+  };
+
+  const trash = async (permanent: boolean) => {
+    if (!sel.length || remote) return;
+    const names = items(sel).map((i) => i.path);
+    const what = sel.length === 1 ? `“${sel[0].name}”` : `${sel.length} items`;
+    if (permanent) {
+      if (!(await ui.getState().confirm({ title: `Delete ${what} permanently?`, body: "This skips the Recycle Bin and cannot be undone.", ok: "Delete", danger: true }))) return;
+      await run(call("fs_delete", { items: names }), `Deleted ${what}`);
+    } else await run(call("fs_trash", { items: names }), `Moved ${what} to the Recycle Bin`);
+    setSel([]);
+  };
+
+  const rename = async () => {
+    if (sel.length !== 1 || remote) return;
+    const n = await ui.getState().prompt({ title: "Rename", initial: sel[0].name, ok: "Rename" });
+    if (n && n !== sel[0].name) await run(call("fs_rename", { path: joinPath(path, sel[0].name), new_name: n }), "Renamed");
+  };
+
+  const other = (): string | null => (dual ? paneTab(st(), pane === "L" ? "R" : "L").path : null);
+  const toOther = async (move: boolean) => {
+    const dst = other();
+    if (!dst || !sel.length) return;
+    await run(dropItems(items(sel), dst, move));
+  };
+
+  const copyClip = (cut: boolean) => void (sel.length && ui.getState().setClip({ paths: items(sel).map((i) => i.path), dirs: items(sel).map((i) => i.is_dir), cut }));
+  const doPaste = async (into = path) => {
+    const c = ui.getState().clip;
+    if (c) await run(paste(c, into));
+    if (c?.cut) ui.getState().setClip(null);
+  };
+
+  const onKey = (e: React.KeyboardEvent) => {
+    const mod = e.ctrlKey || e.metaKey;
+    const cur = rows.findIndex((r) => r.name === tab.selection[tab.selection.length - 1]);
+    const move = (i: number) => {
+      const k = Math.max(0, Math.min(rows.length - 1, i));
+      if (!rows[k]) return;
+      anchor.current = k;
+      setSel([rows[k].name]);
+      v.scrollToIndex(k);
+    };
+    if (e.key === "ArrowDown") (e.preventDefault(), move(cur + 1));
+    else if (e.key === "ArrowUp") (e.preventDefault(), move(cur - 1));
+    else if (e.key === "Home") (e.preventDefault(), move(0));
+    else if (e.key === "End") (e.preventDefault(), move(rows.length - 1));
+    else if (e.key === "Enter" && sel[0]) open(sel[0]);
+    else if (e.key === "Backspace") st().goUp(pane);
+    else if (e.key === " " && sel[0]) (e.preventDefault(), ui.getState().setQuicklook(!ui.getState().quicklook));
+    else if (e.key === "Delete") void trash(e.shiftKey);
+    else if (e.key === "F2") void rename();
+    else if (e.key === "F5") void toOther(false);
+    else if (e.key === "F6") void toOther(true);
+    else if (mod && e.key.toLowerCase() === "a") (e.preventDefault(), setSel(rows.map((r) => r.name)));
+    else if (mod && e.key.toLowerCase() === "c") copyClip(false);
+    else if (mod && e.key.toLowerCase() === "x") copyClip(true);
+    else if (mod && e.key.toLowerCase() === "v") void doPaste();
+  };
+
+  const onRowClick = (e: React.MouseEvent, i: number) => {
+    st().setFocus(pane);
+    const name = rows[i].name;
+    if (e.ctrlKey || e.metaKey) setSel(selected.has(name) ? tab.selection.filter((n) => n !== name) : [...tab.selection, name]);
+    else if (e.shiftKey) setSel(rows.slice(Math.min(anchor.current, i), Math.max(anchor.current, i) + 1).map((r) => r.name));
+    else (setSel([name]), (anchor.current = i));
+  };
+
+  const menuItems = (): MenuItem[] => {
+    const one = sel.length === 1 ? sel[0] : null;
+    const arch = one && isArchive(one.name) && !remote;
+    const base = joinPath(path, one?.name ?? "");
+    const x = (mode: string) => run(call("archive_extract", { path: base, base: path, mode, password: null }).then((r) => `Extracted to ${(r as { dest: string }).dest}`));
+    const m: MenuItem[] = [{ label: one?.is_dir ? "Open" : "Quick look", icon: "eye", kb: one?.is_dir ? "Enter" : "Space", run: () => { if (one) open(one); } }];
+    if (arch && one)
+      m.push(
+        { sep: true },
+        { label: "Extract here", icon: "archive", run: () => x("here") },
+        { label: `Extract to “${leafName(one.name).replace(/\.[^.]+$/, "")}\\”`, icon: "archive", run: () => x("folder") },
+        { label: "Extract…", icon: "archive", run: () => ui.getState().setExtract({ path: base, size: one.size }) },
+      );
+    if (!remote)
+      m.push(
+        { sep: true },
+        { label: "Copy", icon: "copy", kb: "Ctrl+C", run: () => copyClip(false) },
+        { label: "Cut", icon: "cut", kb: "Ctrl+X", run: () => copyClip(true) },
+        { label: "Paste", icon: "paste", kb: "Ctrl+V", disabled: !ui.getState().clip, run: () => doPaste(one?.is_dir ? base : path) },
+        { sep: true },
+        { label: "Rename", icon: "edit", kb: "F2", disabled: !one, run: rename },
+        { label: "Properties", icon: "info", disabled: !one, run: () => ui.getState().setProps(base) },
+        { sep: true },
+        { label: "Move to Recycle Bin", icon: "trash", kb: "Del", run: () => trash(false) },
+        { label: "Delete permanently", icon: "trash", kb: "Shift+Del", danger: true, run: () => trash(true) },
+      );
+    return m;
+  };
+
+  const header = (key: SortKey, text: string, cls = "") => (
+    <button className={cls} onClick={() => st().setSort(pane, key)} aria-label={`Sort by ${text}`} style={{ textAlign: cls === "r" ? "right" : "left", color: "inherit" }}>
+      {text}
+      {tab.sort.key === key ? (tab.sort.asc ? " ↑" : " ↓") : ""}
+    </button>
+  );
+
+  const parent = parentPath(path);
+
+  return (
+    <div
+      className={`pane glass ${dual && focus === pane ? "focus" : ""}`}
+      onMouseDown={() => st().setFocus(pane)}
+      onDragOver={(e) => e.dataTransfer.types.includes(DRAG_MIME) && (e.preventDefault(), setDropOn("")) }
+      onDragLeave={() => setDropOn(null)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDropOn(null);
+        const d = readDrag(e);
+        if (d?.length) void run(dropItems(d, path, e.shiftKey ? true : undefined));
+      }}
+    >
+      {dual && (
+        <div className="plabel">
+          <Icon name="folder" className="ic-folder" />
+          {path}
+        </div>
+      )}
+      <div className="phead" role="row">
+        <span />
+        {header("name", "Name")}
+        {header("size", "Size", "r")}
+        {header("modified", "Modified", "dt")}
+        <span className="kd r">Type</span>
+      </div>
+      <div className="vlist" ref={scroller} tabIndex={0} onKeyDown={onKey} onScroll={(e) => st().setScroll(pane, e.currentTarget.scrollTop)} onContextMenu={(e) => { if (!(e.target as HTMLElement).closest(".row")) { e.preventDefault(); setSel([]); setMenu({ x: e.clientX, y: e.clientY }); } }}>
+        {error ? (
+          <div className="empty">
+            <Icon name="alert" />
+            <p>Can’t open this folder</p>
+            <span className="mono faint">{error}</span>
+            {parent && <button className="btn" onClick={() => st().navigate(pane, parent)}>Go up</button>}
+          </div>
+        ) : !loading && rows.length === 0 ? (
+          <div className="empty">
+            <p>{filter ? "No items match the filter" : "This folder is empty"}</p>
+          </div>
+        ) : (
+          <div className="vspacer" style={{ height: v.getTotalSize() }}>
+            {v.getVirtualItems().map((vi) => {
+              const e = rows[vi.index];
+              const isSel = selected.has(e.name);
+              return (
+                <div
+                  key={e.name}
+                  className={`row ${isSel ? "sel" : ""} ${dropOn === e.name ? "drop" : ""}`}
+                  style={{ height: rowH, transform: `translateY(${vi.start}px)` }}
+                  draggable
+                  onClick={(ev) => onRowClick(ev, vi.index)}
+                  onDoubleClick={() => open(e)}
+                  onContextMenu={(ev) => {
+                    ev.preventDefault();
+                    if (!isSel) setSel([e.name]);
+                    setMenu({ x: ev.clientX, y: ev.clientY });
+                  }}
+                  onDragStart={(ev) => {
+                    const list = isSel ? sel : [e];
+                    if (!isSel) setSel([e.name]);
+                    ev.dataTransfer.setData(DRAG_MIME, JSON.stringify(items(list)));
+                    ev.dataTransfer.effectAllowed = "copyMove";
+                  }}
+                  onDragOver={(ev) => e.is_dir && ev.dataTransfer.types.includes(DRAG_MIME) && (ev.preventDefault(), ev.stopPropagation(), setDropOn(e.name))}
+                  onDrop={(ev) => {
+                    if (!e.is_dir) return;
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    setDropOn(null);
+                    const d = readDrag(ev);
+                    if (d?.length) void run(dropItems(d, joinPath(path, e.name), ev.shiftKey ? true : undefined));
+                  }}
+                >
+                  <FileTypeIcon name={e.name} dir={e.is_dir} />
+                  <span className="nm">{e.name}</span>
+                  <span className="sz">{e.is_dir ? "" : fmtBytes(e.size)}</span>
+                  <span className="dt">{fmtDate(e.modified)}</span>
+                  <span className="kd">{kindOf(e.name, e.is_dir)}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={sel.length || true ? menuItems() : []} onClose={() => setMenu(null)} />}
+    </div>
+  );
+}
+
+export { activeTab };
