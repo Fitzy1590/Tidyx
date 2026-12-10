@@ -78,6 +78,7 @@ export default function UninstallView() {
   const onPick = (id: string, e: React.MouseEvent) => {
     if (e.shiftKey) onCheck(id, true);
     else if (e.ctrlKey || e.metaKey) onCheck(id, false);
+    else if (checked.size) onCheck(id, false); // multi-select active: a plain click adds or removes the row
     else setPick(id);
   };
 
