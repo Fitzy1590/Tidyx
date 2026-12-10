@@ -74,6 +74,8 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - [x] Search this computer (Ctrl+K): background name index of every drive (skips symlinks, node_modules, .git, Recycle Bin), All/Folders/Programs/Files filter, Enter opens, Ctrl+Enter shows in folder. Core tested on Linux (5 tests). Walk-based, not MFT: first index of a big drive may take minutes and use RAM. Programs are .exe, .msi and .lnk files by name
 
 
+- [x] Responsiveness: file listing, volumes, copy/move/rename/trash/delete, properties, archive, rename and shred commands run on a worker thread (plain `fn` commands run on the UI thread and froze the window while the index walked a busy disk). Index walk runs in Windows background mode. Cause of the reported freeze is [PLAUSIBLE], not confirmed
+
 ## Phase 7 — Program uninstaller (Revo-style)
 - [x] Core (Linux-tested): Uninstall-key parser, leftover matcher with Safe/Moderate/Advanced depth, protected-name and registry-key allow lists, install-size fill, env roots
 - [x] UI: Programs view (search, sort, scan depth, optional restore point, Uninstall, Forced uninstall) and leftover review (likely items ticked, confirm, Recycle Bin, .reg backup). Verified vs mock only (14 Playwright checks)

@@ -43,6 +43,11 @@ pub fn home_dir() -> String {
     std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_else(|_| "/".into())
 }
 
+/// Runs blocking work off the UI thread. Plain `fn` commands run on it and freeze the window while disks are busy.
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| AppError::new("join", e.to_string()))?
+}
+
 #[derive(Serialize)]
 pub struct Place {
     name: String,
@@ -51,14 +56,17 @@ pub struct Place {
 
 /// The user's standard folders that exist on disk (Desktop, Downloads, Documents, Music, Pictures, Videos).
 #[tauri::command]
-pub fn known_folders() -> Vec<Place> {
-    let home = std::path::PathBuf::from(home_dir());
-    ["Desktop", "Downloads", "Documents", "Music", "Pictures", "Videos"]
-        .iter()
-        .map(|n| (n, home.join(n)))
-        .filter(|(_, p)| p.is_dir())
-        .map(|(n, p)| Place { name: (*n).into(), path: p.to_string_lossy().into_owned() })
-        .collect()
+pub async fn known_folders() -> Result<Vec<Place>> {
+    blocking(|| {
+        let home = std::path::PathBuf::from(home_dir());
+        Ok(["Desktop", "Downloads", "Documents", "Music", "Pictures", "Videos"]
+            .iter()
+            .map(|n| (n, home.join(n)))
+            .filter(|(_, p)| p.is_dir())
+            .map(|(n, p)| Place { name: (*n).into(), path: p.to_string_lossy().into_owned() })
+            .collect())
+    })
+    .await
 }
 
 #[derive(Serialize)]
@@ -70,8 +78,8 @@ pub struct Volume {
 }
 
 #[tauri::command]
-pub fn volumes() -> Vec<Volume> {
-    sysinfo::Disks::new_with_refreshed_list()
+pub async fn volumes() -> Result<Vec<Volume>> {
+    blocking(|| Ok(sysinfo::Disks::new_with_refreshed_list()
         .iter()
         .map(|d| Volume {
             path: d.mount_point().to_string_lossy().into_owned(),
@@ -79,83 +87,105 @@ pub fn volumes() -> Vec<Volume> {
             total: d.total_space(),
             free: d.available_space(),
         })
-        .collect()
+        .collect()))
+    .await
 }
 
 #[tauri::command]
-pub fn list_dir(path: String) -> Result<Vec<Entry>> {
-    explorer::list_dir(Path::new(&path))
+pub async fn list_dir(path: String) -> Result<Vec<Entry>> {
+    blocking(move || {
+        explorer::list_dir(Path::new(&path))
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn fs_copy(app: AppHandle, srcs: Vec<String>, dst: String, policy_name: String) -> Result<Vec<(String, String)>> {
-    let items = paths(&srcs);
-    let mut done = Vec::new();
-    let mut res = Ok(());
-    for s in &items {
-        match explorer::copy(s, Path::new(&dst), policy(&policy_name)) {
-            Ok(Some(d)) => done.push((s.to_string_lossy().into_owned(), d.to_string_lossy().into_owned())),
-            Ok(None) => {}
-            Err(e) => {
-                res = Err(e);
-                break;
+pub async fn fs_copy(app: AppHandle, srcs: Vec<String>, dst: String, policy_name: String) -> Result<Vec<(String, String)>> {
+    blocking(move || {
+        let items = paths(&srcs);
+        let mut done = Vec::new();
+        let mut res = Ok(());
+        for s in &items {
+            match explorer::copy(s, Path::new(&dst), policy(&policy_name)) {
+                Ok(Some(d)) => done.push((s.to_string_lossy().into_owned(), d.to_string_lossy().into_owned())),
+                Ok(None) => {}
+                Err(e) => {
+                    res = Err(e);
+                    break;
+                }
             }
         }
-    }
-    log_op(&app, "copy", &items, res.is_ok());
-    res.map(|_| done)
+        log_op(&app, "copy", &items, res.is_ok());
+        res.map(|_| done)
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn fs_move(app: AppHandle, srcs: Vec<String>, dst: String, policy_name: String) -> Result<Vec<(String, String)>> {
-    let items = paths(&srcs);
-    let mut done = Vec::new();
-    let mut res = Ok(());
-    for s in &items {
-        match explorer::move_to(s, Path::new(&dst), policy(&policy_name)) {
-            Ok(Some(d)) => done.push((s.to_string_lossy().into_owned(), d.to_string_lossy().into_owned())),
-            Ok(None) => {}
-            Err(e) => {
-                res = Err(e);
-                break;
+pub async fn fs_move(app: AppHandle, srcs: Vec<String>, dst: String, policy_name: String) -> Result<Vec<(String, String)>> {
+    blocking(move || {
+        let items = paths(&srcs);
+        let mut done = Vec::new();
+        let mut res = Ok(());
+        for s in &items {
+            match explorer::move_to(s, Path::new(&dst), policy(&policy_name)) {
+                Ok(Some(d)) => done.push((s.to_string_lossy().into_owned(), d.to_string_lossy().into_owned())),
+                Ok(None) => {}
+                Err(e) => {
+                    res = Err(e);
+                    break;
+                }
             }
         }
-    }
-    log_op(&app, "move", &items, res.is_ok());
-    res.map(|_| done)
+        log_op(&app, "move", &items, res.is_ok());
+        res.map(|_| done)
+    })
+    .await
 }
 
 /// Undo of a move: `pairs` are (original path, current path).
 #[tauri::command]
-pub fn fs_undo_move(app: AppHandle, pairs: Vec<(String, String)>) -> Result<()> {
-    let items: Vec<PathBuf> = pairs.iter().map(|p| PathBuf::from(&p.1)).collect();
-    let r = pairs.iter().try_for_each(|(orig, cur)| explorer::move_exact(Path::new(cur), Path::new(orig)));
-    log_op(&app, "undo_move", &items, r.is_ok());
-    r
+pub async fn fs_undo_move(app: AppHandle, pairs: Vec<(String, String)>) -> Result<()> {
+    blocking(move || {
+        let items: Vec<PathBuf> = pairs.iter().map(|p| PathBuf::from(&p.1)).collect();
+        let r = pairs.iter().try_for_each(|(orig, cur)| explorer::move_exact(Path::new(cur), Path::new(orig)));
+        log_op(&app, "undo_move", &items, r.is_ok());
+        r
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn fs_rename(app: AppHandle, path: String, new_name: String) -> Result<String> {
-    let r = explorer::rename(Path::new(&path), &new_name);
-    log_op(&app, "rename", &[PathBuf::from(&path)], r.is_ok());
-    r.map(|p| p.to_string_lossy().into_owned())
+pub async fn fs_rename(app: AppHandle, path: String, new_name: String) -> Result<String> {
+    blocking(move || {
+        let r = explorer::rename(Path::new(&path), &new_name);
+        log_op(&app, "rename", &[PathBuf::from(&path)], r.is_ok());
+        r.map(|p| p.to_string_lossy().into_owned())
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn fs_trash(app: AppHandle, items: Vec<String>) -> Result<()> {
-    let ps = paths(&items);
-    let r = ps.iter().try_for_each(|p| explorer::trash(p));
-    log_op(&app, "trash", &ps, r.is_ok());
-    r
+pub async fn fs_trash(app: AppHandle, items: Vec<String>) -> Result<()> {
+    blocking(move || {
+        let ps = paths(&items);
+        let r = ps.iter().try_for_each(|p| explorer::trash(p));
+        log_op(&app, "trash", &ps, r.is_ok());
+        r
+    })
+    .await
 }
 
 /// Permanent delete. The frontend must confirm first (SPEC §3.1).
 #[tauri::command]
-pub fn fs_delete(app: AppHandle, items: Vec<String>) -> Result<()> {
-    let ps = paths(&items);
-    let r = ps.iter().try_for_each(|p| explorer::delete_permanent(p));
-    log_op(&app, "delete", &ps, r.is_ok());
-    r
+pub async fn fs_delete(app: AppHandle, items: Vec<String>) -> Result<()> {
+    blocking(move || {
+        let ps = paths(&items);
+        let r = ps.iter().try_for_each(|p| explorer::delete_permanent(p));
+        log_op(&app, "delete", &ps, r.is_ok());
+        r
+    })
+    .await
 }
 
 /// Starts a new folder-size generation. Walks from older generations stop at their next check.
@@ -240,8 +270,11 @@ pub fn open_path(path: String) -> Result<()> {
 }
 
 #[tauri::command]
-pub fn fs_properties(path: String) -> Result<Properties> {
-    explorer::properties(Path::new(&path))
+pub async fn fs_properties(path: String) -> Result<Properties> {
+    blocking(move || {
+        explorer::properties(Path::new(&path))
+    })
+    .await
 }
 
 // ---------- disk ----------
@@ -455,10 +488,13 @@ pub struct ArchiveInfo {
 }
 
 #[tauri::command]
-pub fn archive_list(path: String, password: Option<String>) -> Result<ArchiveInfo> {
-    let (format, items) = archive::list(Path::new(&path), password.as_deref())?;
-    let total_bytes = items.iter().map(|i| i.size).sum();
-    Ok(ArchiveInfo { format, items, total_bytes })
+pub async fn archive_list(path: String, password: Option<String>) -> Result<ArchiveInfo> {
+    blocking(move || {
+        let (format, items) = archive::list(Path::new(&path), password.as_deref())?;
+        let total_bytes = items.iter().map(|i| i.size).sum();
+        Ok(ArchiveInfo { format, items, total_bytes })
+    })
+    .await
 }
 
 #[derive(Serialize)]
@@ -468,26 +504,29 @@ pub struct ExtractResult {
 }
 
 #[tauri::command]
-pub fn archive_extract(app: AppHandle, path: String, base: String, mode: String, password: Option<String>) -> Result<ExtractResult> {
-    let (_, items) = archive::list(Path::new(&path), password.as_deref())?;
-    let mode = match mode.as_str() {
-        "here" => ExtractMode::Here,
-        "folder" => ExtractMode::ToFolder,
-        _ => ExtractMode::Smart,
-    };
-    let dest = archive::dest_dir(mode, Path::new(&path), Path::new(&base), &items);
-    let report = archive::extract(Path::new(&path), &dest, password.as_deref())?;
-    if let Some(f) = recents_file(&app) {
-        let mut r = recent_dests(app.clone());
-        r.retain(|x| x != &base);
-        r.insert(0, base);
-        r.truncate(10);
-        if let Some(d) = f.parent() {
-            let _ = std::fs::create_dir_all(d);
+pub async fn archive_extract(app: AppHandle, path: String, base: String, mode: String, password: Option<String>) -> Result<ExtractResult> {
+    blocking(move || {
+        let (_, items) = archive::list(Path::new(&path), password.as_deref())?;
+        let mode = match mode.as_str() {
+            "here" => ExtractMode::Here,
+            "folder" => ExtractMode::ToFolder,
+            _ => ExtractMode::Smart,
+        };
+        let dest = archive::dest_dir(mode, Path::new(&path), Path::new(&base), &items);
+        let report = archive::extract(Path::new(&path), &dest, password.as_deref())?;
+        if let Some(f) = recents_file(&app) {
+            let mut r = recent_dests(app.clone());
+            r.retain(|x| x != &base);
+            r.insert(0, base);
+            r.truncate(10);
+            if let Some(d) = f.parent() {
+                let _ = std::fs::create_dir_all(d);
+            }
+            let _ = std::fs::write(f, serde_json::to_string(&r).unwrap_or_default());
         }
-        let _ = std::fs::write(f, serde_json::to_string(&r).unwrap_or_default());
-    }
-    Ok(ExtractResult { dest: dest.to_string_lossy().into_owned(), report })
+        Ok(ExtractResult { dest: dest.to_string_lossy().into_owned(), report })
+    })
+    .await
 }
 
 // ---------- cleaner ----------
@@ -553,11 +592,14 @@ pub fn rename_plan(files: Vec<String>, find: Option<String>, replace: String) ->
 }
 
 #[tauri::command]
-pub fn rename_apply(app: AppHandle, plans: Vec<RenamePlan>) -> Result<usize> {
-    let r = tools::apply(&plans);
-    let from: Vec<PathBuf> = plans.iter().map(|p| p.from.clone()).collect();
-    log_op(&app, "batch_rename", &from, r.is_ok());
-    r
+pub async fn rename_apply(app: AppHandle, plans: Vec<RenamePlan>) -> Result<usize> {
+    blocking(move || {
+        let r = tools::apply(&plans);
+        let from: Vec<PathBuf> = plans.iter().map(|p| p.from.clone()).collect();
+        log_op(&app, "batch_rename", &from, r.is_ok());
+        r
+    })
+    .await
 }
 
 #[tauri::command]
@@ -573,11 +615,14 @@ pub async fn find_dupes(roots: Vec<String>) -> Result<Vec<DupGroup>> {
 
 /// Irreversible. The frontend must confirm and show the SSD warning first.
 #[tauri::command]
-pub fn shred_files(app: AppHandle, items: Vec<String>, passes: u32) -> Result<()> {
-    let ps = paths(&items);
-    let r = ps.iter().try_for_each(|p| tools::shred(p, passes));
-    log_op(&app, "shred", &ps, r.is_ok());
-    r
+pub async fn shred_files(app: AppHandle, items: Vec<String>, passes: u32) -> Result<()> {
+    blocking(move || {
+        let ps = paths(&items);
+        let r = ps.iter().try_for_each(|p| tools::shred(p, passes));
+        log_op(&app, "shred", &ps, r.is_ok());
+        r
+    })
+    .await
 }
 
 #[tauri::command]
@@ -687,14 +732,17 @@ pub fn preview_allow(app: AppHandle, path: String) -> Result<()> {
 }
 
 #[tauri::command]
-pub fn preview_text(path: String, max_bytes: usize) -> Result<String> {
-    use std::io::Read;
-    let mut buf = Vec::new();
-    std::fs::File::open(&path)?.take(max_bytes as u64).read_to_end(&mut buf)?;
-    if buf.contains(&0) {
-        return Err(AppError::new("binary", "file looks binary"));
-    }
-    Ok(String::from_utf8_lossy(&buf).into_owned())
+pub async fn preview_text(path: String, max_bytes: usize) -> Result<String> {
+    blocking(move || {
+        use std::io::Read;
+        let mut buf = Vec::new();
+        std::fs::File::open(&path)?.take(max_bytes as u64).read_to_end(&mut buf)?;
+        if buf.contains(&0) {
+            return Err(AppError::new("binary", "file looks binary"));
+        }
+        Ok(String::from_utf8_lossy(&buf).into_owned())
+    })
+    .await
 }
 
 // ---------- diagnostics ----------

@@ -52,6 +52,17 @@ fn key(p: &Path) -> String {
     p.to_string_lossy().trim_end_matches(['\\', '/']).to_lowercase()
 }
 
+/// Background mode lowers this thread's CPU and disk priority so the walk does not stall other apps.
+#[cfg(windows)]
+fn lower_priority() {
+    use windows_sys::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_MODE_BACKGROUND_BEGIN};
+    // SAFETY: the pseudo-handle from GetCurrentThread is always valid for the calling thread.
+    unsafe { SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN) };
+}
+
+#[cfg(not(windows))]
+fn lower_priority() {}
+
 fn kind_of(name: &str, dir: bool) -> &'static str {
     if dir {
         return "folder";
@@ -90,6 +101,7 @@ impl SearchIndex {
         }
         me.running.store(true, Ordering::Relaxed);
         std::thread::spawn(move || {
+            lower_priority();
             // Roots are walked in order. Folders that an earlier root already covered are skipped later.
             let mut done: HashSet<String> = HashSet::new();
             for r in roots {
