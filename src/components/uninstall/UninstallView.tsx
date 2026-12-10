@@ -29,7 +29,7 @@ function ProgRows({ rows, pick, checked, onPick, onCheck }: { rows: Program[]; p
           const p = rows[r.index];
           const on = checked.has(p.id);
           return (
-            <div key={p.id} role="option" aria-selected={on || pick === p.id} tabIndex={0} className={`pgrow ${on || (!checked.size && pick === p.id) ? "sel" : ""}`} style={{ position: "absolute", top: 0, left: 0, right: 0, height: ROW, transform: `translateY(${r.start}px)` }}
+            <div key={p.id} role="option" aria-selected={on || pick === p.id} tabIndex={0} className={`pgrow ${on || (!checked.size && pick === p.id) ? "sel" : pick === p.id ? "cur" : ""}`} style={{ position: "absolute", top: 0, left: 0, right: 0, height: ROW, transform: `translateY(${r.start}px)` }}
               onClick={(e) => onPick(p.id, e)} onKeyDown={(e) => { if (e.key === "Enter") onCheck(p.id, false); }}>
               <button className={`chk pgchk-box ${on ? "on" : ""}`} role="checkbox" aria-checked={on} aria-label={`Select ${p.name}`} onClick={(e) => { e.stopPropagation(); onCheck(p.id, e.shiftKey); }}><i /></button>
               <span className="pgname">{p.name}</span>
@@ -68,7 +68,7 @@ export default function UninstallView() {
 
   const rows = useMemo(() => filterSort(list ?? [], q, order.sort, order.rev), [list, q, order]);
   const sel = useMemo(() => (list ?? []).filter((p) => checked.has(p.id)), [list, checked]);
-  const prog = sel.length ? null : rows.find((p) => p.id === pick) ?? null;
+  const prog = rows.find((p) => p.id === pick) ?? null;
   const targets = sel.length ? sel : prog ? [prog] : [];
 
   const onCheck = (id: string, shift: boolean) => {
@@ -78,7 +78,6 @@ export default function UninstallView() {
   const onPick = (id: string, e: React.MouseEvent) => {
     if (e.shiftKey) onCheck(id, true);
     else if (e.ctrlKey || e.metaKey) onCheck(id, false);
-    else if (checked.size) onCheck(id, false); // multi-select active: a plain click adds or removes the row
     else setPick(id);
   };
 
@@ -255,23 +254,24 @@ export default function UninstallView() {
           {targets.length ? (
             <>
               <div className="pginfo">
-                {sel.length ? (
+                {prog && (
                   <>
-                    <h2>{plural(sel.length, "program")} selected</h2>
+                    <h2>{prog.name}</h2>
+                    {prog.install_location && <div className="sz muted" style={{ wordBreak: "break-all" }}>{prog.install_location}</div>}
+                    <dl className="tfdl">
+                      <dt>Publisher</dt><dd>{prog.publisher || "-"}</dd>
+                      <dt>Version</dt><dd className="sz">{prog.version || "-"}</dd>
+                      <dt>Size</dt><dd className="sz">{prog.size ? fmtBytes(prog.size) : "-"}</dd>
+                    </dl>
+                  </>
+                )}
+                {sel.length > 0 && (
+                  <div className="pgbulk">
+                    <b>{plural(sel.length, "program")} ticked</b>
                     <div className="muted">{fmtBytes(sel.reduce((a, p) => a + p.size, 0)) || "0 B"} recorded in total</div>
                     <ul className="pgnames">{sel.slice(0, 6).map((p) => <li key={p.id}>{p.name}</li>)}{sel.length > 6 && <li className="muted">and {sel.length - 6} more</li>}</ul>
                     <button className="pglink" onClick={() => setChecked(new Set())}>Clear selection</button>
-                  </>
-                ) : (
-                  <>
-                    <h2>{targets[0].name}</h2>
-                    {targets[0].install_location && <div className="sz muted" style={{ wordBreak: "break-all" }}>{targets[0].install_location}</div>}
-                    <dl className="tfdl">
-                      <dt>Publisher</dt><dd>{targets[0].publisher || "-"}</dd>
-                      <dt>Version</dt><dd className="sz">{targets[0].version || "-"}</dd>
-                      <dt>Size</dt><dd className="sz">{targets[0].size ? fmtBytes(targets[0].size) : "-"}</dd>
-                    </dl>
-                  </>
+                  </div>
                 )}
                 <div className="muted">After uninstall, scan for leftovers</div>
                 <div className="seg" role="radiogroup" aria-label="Scan depth">
