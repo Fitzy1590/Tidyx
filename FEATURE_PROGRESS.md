@@ -16,19 +16,19 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - [ ] Stop hook verified against real build
 
 ## Phase 3 — Explorer core
-- [ ] list_dir + lazy tree
+- [x] list_dir (core, tested); lazy tree UI pending
 - [ ] Tabs, history, dual-pane
-- [ ] File ops with journal, trash default
+- [x] File ops with journal, trash (core, 8 tests); UI wiring pending
 - [ ] 100k virtualization test
 
 ## Phase 4 — Disk analyzer
-- [ ] Parallel walker
+- [x] Parallel walker + compact tree (core, tests)
 - [ ] Treemap (squarify + cushion)
-- [ ] Elevated MFT helper (Windows)
+- [~] MFT parser verified on synthetic NTFS image (Linux). Raw `\\.\C:` open + elevated helper process: NOT built or tested (needs Windows)
 
 ## Phase 5 — Archive extractor
-- [ ] ZIP/TAR/GZ, zip-slip test
-- [ ] 7Z, RAR, ISO
+- [x] ZIP/TAR/GZ, zip-slip tests (core)
+- [x] 7Z, RAR (real fixtures), ISO 9660 (synthetic; no Joliet/Rock Ridge)
 - [ ] Destination modal, shell integration
 
 ## Phase 6 — Junk cleaner
