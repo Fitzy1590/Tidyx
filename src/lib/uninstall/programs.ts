@@ -1,16 +1,20 @@
 import type { Leftover, Program } from "../types";
 
-export type ProgSort = "name" | "size" | "date";
+export type ProgSort = "name" | "publisher" | "size" | "date";
 
-/** Case-insensitive search over name and publisher, then the chosen order. Missing dates and sizes sort last. */
-export function filterSort(list: Program[], query: string, sort: ProgSort): Program[] {
+/** Natural order: names A to Z, size and date largest or newest first. `rev` flips it. */
+export function filterSort(list: Program[], query: string, sort: ProgSort, rev = false): Program[] {
   const q = query.trim().toLowerCase();
   const out = q ? list.filter((p) => p.name.toLowerCase().includes(q) || p.publisher.toLowerCase().includes(q)) : [...list];
   if (sort === "size") out.sort((a, b) => b.size - a.size || a.name.localeCompare(b.name));
   else if (sort === "date") out.sort((a, b) => (b.install_date ?? "").localeCompare(a.install_date ?? "") || a.name.localeCompare(b.name));
+  else if (sort === "publisher") out.sort((a, b) => a.publisher.localeCompare(b.publisher, undefined, { sensitivity: "base" }) || a.name.localeCompare(b.name));
   else out.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
-  return out;
+  return rev ? out.reverse() : out;
 }
+
+/** Header click: the active column flips, a new column starts in its natural order. */
+export const nextSort = (cur: { sort: ProgSort; rev: boolean }, key: ProgSort) => (cur.sort === key ? { sort: key, rev: !cur.rev } : { sort: key, rev: false });
 
 /** Only entries the scan is confident about start ticked. */
 export const likelyIds = (items: Leftover[]): Set<string> => new Set(items.filter((l) => l.confidence === "likely").map((l) => l.id));

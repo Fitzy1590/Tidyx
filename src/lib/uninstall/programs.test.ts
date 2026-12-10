@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterSort, likelyIds, selectedBytes } from "./programs";
+import { filterSort, likelyIds, nextSort, selectedBytes } from "./programs";
 import type { Leftover, Program } from "../types";
 
 const P = (name: string, publisher: string, size: number, date: string | null): Program => ({ id: name, name, publisher, version: "", install_location: null, install_date: date, size, uninstall_string: "u", quiet_uninstall_string: null });
@@ -9,10 +9,21 @@ describe("filterSort", () => {
   it("sorts by name ignoring case", () => expect(filterSort(list, "", "name").map((p) => p.name)).toEqual(["7-Zip", "Adobe CC", "steam"]));
   it("sorts by size, largest first", () => expect(filterSort(list, "", "size").map((p) => p.name)).toEqual(["Adobe CC", "steam", "7-Zip"]));
   it("sorts by date, newest first, undated last", () => expect(filterSort(list, "", "date").map((p) => p.name)).toEqual(["Adobe CC", "steam", "7-Zip"]));
+  it("sorts by publisher", () => expect(filterSort(list, "", "publisher").map((p) => p.name)).toEqual(["Adobe CC", "7-Zip", "steam"]));
+  it("reverses the natural order", () => {
+    expect(filterSort(list, "", "name", true).map((p) => p.name)).toEqual(["steam", "Adobe CC", "7-Zip"]);
+    expect(filterSort(list, "", "size", true).map((p) => p.name)).toEqual(["7-Zip", "steam", "Adobe CC"]);
+  });
   it("searches name and publisher", () => {
     expect(filterSort(list, "valve", "name").map((p) => p.name)).toEqual(["steam"]);
     expect(filterSort(list, " ZIP ", "name").map((p) => p.name)).toEqual(["7-Zip"]);
   });
+});
+
+describe("nextSort", () => {
+  it("clicking the active column flips it", () => expect(nextSort({ sort: "name", rev: false }, "name")).toEqual({ sort: "name", rev: true }));
+  it("flips back on a second click", () => expect(nextSort({ sort: "name", rev: true }, "name")).toEqual({ sort: "name", rev: false }));
+  it("a new column starts in its natural order", () => expect(nextSort({ sort: "name", rev: true }, "size")).toEqual({ sort: "size", rev: false }));
 });
 
 describe("leftover selection", () => {

@@ -305,3 +305,4 @@ input{caret-color:var(--accent)}
 .pgchk{display:flex;gap:8px;align-items:flex-start;color:var(--t2);font-size:13px}.pgchk input{margin-top:3px;accent-color:var(--accent)}
 .pgreview{flex:1}.pgl{display:flex;align-items:center;gap:12px;padding:0 12px;min-height:48px}.pgpath{flex:1;min-width:0;word-break:break-all;color:var(--t1)}
 .pgfoot{display:flex;gap:12px;align-items:center;margin-top:16px}
+.pgsort{display:flex;align-items:center;gap:4px;height:32px;color:var(--t3);font-size:12px;text-align:left}.pgsort:hover,.pgsort.on{color:var(--t1)}

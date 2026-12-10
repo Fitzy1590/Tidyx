@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { call, errMessage } from "../../lib/ipc";
 import { fmtBytes } from "../../lib/format";
-import { MODE_NOTE, filterSort, likelyIds, selectedBytes, type ProgSort } from "../../lib/uninstall/programs";
+import { MODE_NOTE, filterSort, likelyIds, nextSort, selectedBytes, type ProgSort } from "../../lib/uninstall/programs";
 import { useUI } from "../../lib/ui";
 import type { Leftover, LeftoverReport, Program, ScanMode } from "../../lib/types";
 import { Icon } from "../Icon";
@@ -15,7 +15,7 @@ export default function UninstallView() {
   const say = useUI((s) => s.say);
   const [list, setList] = useState<Program[] | null>(null);
   const [q, setQ] = useState("");
-  const [sort, setSort] = useState<ProgSort>("name");
+  const [order, setOrder] = useState<{ sort: ProgSort; rev: boolean }>({ sort: "name", rev: false });
   const [pick, setPick] = useState<string | null>(null);
   const [mode, setMode] = useState<ScanMode>("moderate");
   const [restore, setRestore] = useState(false);
@@ -30,7 +30,7 @@ export default function UninstallView() {
   }, [say]);
   useEffect(load, [load]);
 
-  const rows = useMemo(() => filterSort(list ?? [], q, sort), [list, q, sort]);
+  const rows = useMemo(() => filterSort(list ?? [], q, order.sort, order.rev), [list, q, order]);
   const prog = rows.find((p) => p.id === pick) ?? null;
   const v = useVirtualizer({ count: rows.length, getScrollElement: () => scroller.current, estimateSize: () => ROW, overscan: 10 });
 
@@ -124,11 +124,21 @@ export default function UninstallView() {
         <div className="pgmain glass">
           <div className="pgtools">
             <input className="pgsearch" aria-label="Search programs" placeholder="Search programs" value={q} onChange={(e) => setQ(e.target.value)} />
-            <select className="btn" aria-label="Sort programs" value={sort} onChange={(e) => setSort(e.target.value as ProgSort)}>
-              <option value="name">By name</option><option value="size">By size</option><option value="date">By install date</option>
-            </select>
           </div>
-          <div className="pgh"><span style={{ width: 28 }} /><span style={{ flex: 1 }}>Name</span><span style={{ width: 160 }}>Publisher</span><span style={{ width: 88, textAlign: "right" }}>Size</span><span style={{ width: 104, textAlign: "right" }}>Installed</span></div>
+          <div className="pgh" role="row">
+            <span style={{ width: 28 }} />
+            {(
+              [["name", "Name", { flex: 1 }], ["publisher", "Publisher", { width: 160 }], ["size", "Size", { width: 88, justifyContent: "flex-end" }], ["date", "Installed", { width: 104, justifyContent: "flex-end" }]] as [ProgSort, string, React.CSSProperties][]
+            ).map(([k, text, st]) => {
+              const active = order.sort === k;
+              const asc = (k === "name" || k === "publisher") !== order.rev;
+              return (
+                <button key={k} role="columnheader" className={`pgsort ${active ? "on" : ""}`} style={st} aria-sort={active ? (asc ? "ascending" : "descending") : "none"} onClick={() => setOrder((o) => nextSort(o, k))}>
+                  {text}{active && <Icon name="up" size={12} style={{ transform: asc ? undefined : "rotate(180deg)" }} />}
+                </button>
+              );
+            })}
+          </div>
           <div className="pglist" ref={scroller} role="listbox" aria-label="Installed programs">
             {list && !rows.length && <p className="muted" style={{ padding: 16 }}>{list.length ? "No program matches." : "No programs found."}</p>}
             <div style={{ height: v.getTotalSize(), position: "relative" }}>
