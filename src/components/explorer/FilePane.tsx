@@ -10,6 +10,7 @@ import { useSettings } from "../../lib/settings";
 import type { Entry } from "../../lib/types";
 import { FileTypeIcon, Icon, isArchive, kindClass, kindOf } from "../Icon";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
+import { usePlaces } from "../../lib/explorer/places";
 
 export const DRAG_MIME = "application/x-tidyx";
 const cache = new Map<string, Entry[]>();
@@ -242,6 +243,10 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
     const base = joinPath(path, one?.name ?? "");
     const x = (mode: string) => run(call("archive_extract", { path: base, base: path, mode, password: null }).then((r) => `Extracted to ${(r as { dest: string }).dest}`));
     const m: MenuItem[] = [{ label: one?.is_dir ? "Open" : "Quick look", icon: "eye", kb: one?.is_dir ? "Enter" : "Space", run: () => { if (one) open(one); } }];
+    if (one?.is_dir && !remote) {
+      const pinned = usePlaces.getState().bookmarks.includes(base);
+      m.push({ label: pinned ? "Remove from bookmarks" : "Pin to bookmarks", icon: "bookmark", run: () => usePlaces.getState().bookmark(base) });
+    }
     if (arch && one)
       m.push(
         { sep: true },

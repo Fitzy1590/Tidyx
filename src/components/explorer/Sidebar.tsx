@@ -7,6 +7,7 @@ import { useUI } from "../../lib/ui";
 import { usePlaces } from "../../lib/explorer/places";
 import type { Entry, Place, Volume } from "../../lib/types";
 import { Icon } from "../Icon";
+import { ContextMenu } from "./ContextMenu";
 
 function Node({ path, name, depth, cur, go }: { path: string; name: string; depth: number; cur: string; go: (p: string) => void }) {
   const [open, setOpen] = useState(false);
@@ -24,7 +25,7 @@ function Node({ path, name, depth, cur, go }: { path: string; name: string; dept
   };
   return (
     <>
-      <div className={`node ${cur === path ? "on" : ""} ${open ? "open" : ""}`} style={{ paddingLeft: depth * 16 }} onClick={() => go(path)} onDoubleClick={toggle}>
+      <div data-path={path} className={`node ${cur === path ? "on" : ""} ${open ? "open" : ""}`} style={{ paddingLeft: depth * 16 }} onClick={() => go(path)} onDoubleClick={toggle}>
         <button className="chev" aria-label={open ? "Collapse" : "Expand"} onClick={(e) => (e.stopPropagation(), void toggle())}>
           <Icon name="chev" size={14} />
         </button>
@@ -52,9 +53,9 @@ function Section({ id, title, children }: { id: string; title: string; children:
   );
 }
 
-function Row({ icon, label, path, cur, go, title, onContextMenu }: { icon: "folder" | "clock" | "bookmark"; label: string; path: string; cur: string; go: (p: string) => void; title?: string; onContextMenu?: (e: React.MouseEvent) => void }) {
+function Row({ icon, label, path, cur, go, title }: { icon: "folder" | "clock" | "bookmark"; label: string; path: string; cur: string; go: (p: string) => void; title?: string }) {
   return (
-    <div className={`node ${cur === path ? "on" : ""}`} title={title ?? path} onClick={() => go(path)} onContextMenu={onContextMenu}>
+    <div data-path={path} className={`node ${cur === path ? "on" : ""}`} title={title ?? path} onClick={() => go(path)}>
       <span className="chev none" />
       <Icon name={icon} className={icon === "folder" ? "ic-folder" : undefined} size={16} />
       <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
@@ -79,9 +80,15 @@ export function Sidebar() {
   useEffect(() => {
     if (cur && !/^[a-z]+:\/\//i.test(cur)) visit(cur);
   }, [cur, visit]);
+  const [menu, setMenu] = useState<{ x: number; y: number; path: string } | null>(null);
+  const onMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const path = (e.target as HTMLElement).closest<HTMLElement>("[data-path]")?.dataset.path;
+    setMenu(path ? { x: e.clientX, y: e.clientY, path } : null);
+  };
   const recent = recents.filter((p) => p !== cur).slice(0, 6);
   return (
-    <nav className="side" aria-label="Locations">
+    <nav className="side" aria-label="Locations" onContextMenu={onMenu}>
       <div className="tree">
         {recent.length > 0 && (
           <Section id="recents" title="Recents">
@@ -89,8 +96,8 @@ export function Sidebar() {
           </Section>
         )}
         <Section id="bookmarks" title="Bookmarks">
-          {bookmarks.map((p) => <Row key={p} icon="folder" label={leaf(p)} path={p} cur={cur} go={go} onContextMenu={(e) => { e.preventDefault(); bookmark(p); }} title={`${p} (right-click to remove)`} />)}
-          {!bookmarks.length && <p className="muted shint">Click the bookmark button in the toolbar to pin the current folder.</p>}
+          {bookmarks.map((p) => <Row key={p} icon="folder" label={leaf(p)} path={p} cur={cur} go={go} />)}
+          {!bookmarks.length && <p className="muted shint">Right-click a folder and choose Pin to bookmarks.</p>}
         </Section>
         <Section id="storage" title="Storage">
           {vols.map((v) => (
@@ -123,6 +130,15 @@ export function Sidebar() {
           )}
         </Section>
       </div>
+      {menu && (
+        <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)} items={[
+          { label: "Open", icon: "folder", run: () => go(menu.path) },
+          { sep: true },
+          bookmarks.includes(menu.path)
+            ? { label: "Remove from bookmarks", icon: "bookmark", run: () => bookmark(menu.path) }
+            : { label: "Pin to bookmarks", icon: "bookmark", run: () => bookmark(menu.path) },
+        ]} />
+      )}
     </nav>
   );
 }
