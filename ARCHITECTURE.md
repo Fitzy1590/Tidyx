@@ -17,7 +17,7 @@
 
 Windows only: elevated step (Rust, Administrator, on demand). Today it is `tidyx.exe --elevated-job <file>`, relaunched through the Windows prompt: no window, fixed command set (`delete_registry_key`), allow-list checked again, jobs expire after 5 minutes. The MFT reader may later get its own `tidyx-elevated.exe`
   - MFT scan, Windows Update cache clean
-  - talks to main process over a named pipe with a per-launch random token
+  - talks to main process over a named pipe with a per-launch random token (planned for the MFT scan; the registry step uses a one-shot job file and a result file instead, next to each other in `%LOCALAPPDATA%\app.tidyx.desktop\jobs`)
 Android only: Kotlin plugin (plugins/tidyx-android)
   - SAF tree access, MediaStore, StorageManager intents, Keystore
 ```
