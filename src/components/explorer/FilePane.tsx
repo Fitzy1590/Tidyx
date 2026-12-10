@@ -257,7 +257,7 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
         { label: "Paste", icon: "paste", kb: "Ctrl+V", disabled: !ui.getState().clip, run: () => doPaste(one?.is_dir ? base : path) },
         { sep: true },
         { label: "Rename", icon: "edit", kb: "F2", disabled: !one, run: rename },
-        { label: "Properties", icon: "info", disabled: !one, run: () => ui.getState().setProps(base) },
+        { label: "Properties", icon: "info", disabled: !one, run: async () => { if (!(await call<boolean>("show_properties", { path: base }).catch(() => false))) ui.getState().setProps(base); } },
         { sep: true },
         { label: "Move to Recycle Bin", icon: "trash", kb: "Del", run: () => trash(false) },
         { label: "Delete permanently", icon: "trash", kb: "Shift+Del", danger: true, run: () => trash(true) },

@@ -128,6 +128,7 @@ export async function mockCall(cmd: string, a: Record<string, unknown>): Promise
     case "open_path": return null;
     case "fs_rename": return String(a.path).replace(/[^\\]+$/, String(a.newName));
     case "fs_trash": case "fs_delete": case "shred_files": return null;
+    case "show_properties": return false;
     case "fs_properties": { const n = find(String(a.path)); return { path: a.path, is_dir: !!n?.dir, size: n && !n.dir ? n.size : 0, files: 1, folders: 0, readonly: false }; }
     case "disk_scan": await wait(250); return { id: ++scanId, root: 0, size: 476.2 * 2 ** 30, alloc: 476.9 * 2 ** 30, nodes: 1284551, errors: 0, millis: 840 };
     case "disk_children": {

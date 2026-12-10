@@ -156,6 +156,12 @@ pub async fn dir_size(state: State<'_, AppState>, group: String, path: String, e
         .map_err(|e| AppError::new("join", e.to_string()))
 }
 
+/// Opens the Windows Properties dialog. Returns false when unavailable (the UI then shows its own panel).
+#[tauri::command]
+pub fn show_properties(path: String) -> bool {
+    explorer::show_native_properties(Path::new(&path))
+}
+
 /// Opens a file with its default app. Local paths only.
 #[tauri::command]
 pub fn open_path(path: String) -> Result<()> {

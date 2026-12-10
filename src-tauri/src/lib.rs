@@ -46,6 +46,7 @@ pub fn run() {
             cmds::dir_size,
             cmds::dir_sizes_reset,
             cmds::open_path,
+            cmds::show_properties,
             cmds::fs_rename,
             cmds::fs_trash,
             cmds::fs_delete,
