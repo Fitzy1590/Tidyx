@@ -14,7 +14,7 @@
       { "title": "TidyX", "width": 1280, "height": 800, "minWidth": 480, "minHeight": 600, "transparent": false, "decorations": false }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data:; media-src 'self' asset: http://asset.localhost; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost",
+      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data:; media-src 'self' asset: http://asset.localhost; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost",
       "assetProtocol": { "enable": true, "scope": [] }
     }
   },

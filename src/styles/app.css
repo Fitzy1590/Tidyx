@@ -318,3 +318,5 @@ input{caret-color:var(--accent)}
 .pgwarn{color:var(--amber)}.pglink{color:var(--accent);font-size:13px;text-align:left}.pglink:hover{text-decoration:underline}
 .pgnames{margin:0;padding-left:18px;color:var(--t1);font-size:13px}.pgnames li{margin:2px 0}
 .pgrow .chk,.pgh .chk{width:28px}
+
+.pdf{width:100%;height:100%;overflow:auto}.pdfpages{display:flex;flex-direction:column;gap:12px;align-items:center}.pdfpages canvas{background:#fff;border-radius:4px}.pdfnote{text-align:center;padding:8px}

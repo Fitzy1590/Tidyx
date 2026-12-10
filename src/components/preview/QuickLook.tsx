@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { activeTab, paneTab, useTabs } from "../../lib/explorer/tabStore";
 import { call, errMessage, inTauri } from "../../lib/ipc";
@@ -7,6 +7,8 @@ import { isRemote } from "../../lib/explorer/fsApi";
 import { useUI } from "../../lib/ui";
 import type { Entry } from "../../lib/types";
 import { Icon, extOf, isAudio, isCode, isImage, isText, isVideo } from "../Icon";
+
+const PdfView = lazy(() => import("./PdfView"));
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
@@ -46,9 +48,9 @@ export function QuickLook() {
         if (!alive) return;
         setEntry(e);
         if (!e || e.is_dir) return;
-        if (isImage(name) || isVideo(name) || isAudio(name)) {
+        if (isImage(name) || isVideo(name) || isAudio(name) || extOf(name) === "pdf") {
           await call("preview_allow", { path });
-          if (alive) setSrc(inTauri ? convertFileSrc(path) : "");
+          if (alive) setSrc(inTauri ? convertFileSrc(path) : extOf(name) === "pdf" ? "/mock-sample.pdf" : "");
         } else if (isText(name)) {
           const t = await call<string>("preview_text", { path, max_bytes: 262144 });
           if (alive) setText(t);
@@ -81,6 +83,7 @@ export function QuickLook() {
             : src && isImage(name) ? <img src={src} alt={name} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
             : src && isVideo(name) ? <video src={src} controls style={{ maxWidth: "100%", maxHeight: "100%" }} />
             : src && isAudio(name) ? <audio src={src} controls />
+            : src && ext === "pdf" ? <Suspense fallback={<p className="muted">Loading preview</p>}><PdfView src={src} /></Suspense>
             : text != null && ext === "md" ? <div className="md" dangerouslySetInnerHTML={{ __html: mdToHtml(text) }} />
             : text != null ? <pre aria-label={isCode(name) ? "Source" : "Text"}>{text}</pre>
             : entry?.is_dir ? <p className="muted">Folder</p>
