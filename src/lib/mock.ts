@@ -111,6 +111,7 @@ const cleaner = [
   { id: "win.update", label: "Windows Update downloads", platform: "Windows", risk: "Advanced", needs_admin: true, blocking_process: null, note: "Needs administrator. Stop the Windows Update service first", default_on: false, needs_second_confirm: true, bytes: 3435973837, files: 311 },
 ] as const;
 
+let sizeEpoch = 0;
 export async function mockCall(cmd: string, a: Record<string, unknown>): Promise<unknown> {
   await wait(5);
   switch (cmd) {
@@ -122,6 +123,9 @@ export async function mockCall(cmd: string, a: Record<string, unknown>): Promise
     case "list_dir": return listLocal(String(a.path));
     case "fs_copy": case "fs_move": return (a.srcs as string[]).map((s) => [s, `${a.dst}\\${s.split("\\").pop()}`]);
     case "fs_undo_move": return null;
+    case "dir_sizes_reset": return ++sizeEpoch;
+    case "dir_size": { await wait(120); const s = String(a.path); let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (h % 900) * 2 ** 20; }
+    case "open_path": return null;
     case "fs_rename": return String(a.path).replace(/[^\\]+$/, String(a.newName));
     case "fs_trash": case "fs_delete": case "shred_files": return null;
     case "fs_properties": { const n = find(String(a.path)); return { path: a.path, is_dir: !!n?.dir, size: n && !n.dir ? n.size : 0, files: 1, folders: 0, readonly: false }; }

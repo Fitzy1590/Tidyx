@@ -14,6 +14,8 @@ import { Toolbar } from "./components/explorer/Toolbar";
 import { DialogHost, PropsModal, Toast } from "./components/Overlays";
 import { ExtractModal } from "./components/archive/ExtractModal";
 import { QuickLook } from "./components/preview/QuickLook";
+import { SettingsModal } from "./components/Settings";
+import { WindowControls } from "./components/WindowControls";
 
 const DiskView = lazy(() => import("./components/disk/DiskView"));
 const CleanerView = lazy(() => import("./components/cleaner/CleanerView"));
@@ -45,6 +47,11 @@ export function App() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
+      if ((e.ctrlKey && e.key.toLowerCase() === "l") || e.key === "F4" || (e.altKey && e.key.toLowerCase() === "d")) {
+        e.preventDefault();
+        useUI.getState().editAddress();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !useUI.getState().dialog) {
         e.preventDefault();
         void undoWithToast();
@@ -76,9 +83,10 @@ export function App() {
   const p = xfer ?? transfer;
   return (
     <div id="app" className={narrow ? "phone" : view !== "explorer" ? "noside" : ""}>
-      <header className="topbar">
-        <div className="brand"><b>X</b><span className="long">TidyX</span></div>
-        {view === "explorer" && <TabBar />}
+      <header className="topbar" data-tauri-drag-region>
+        <div className="brand" data-tauri-drag-region><b>X</b><span className="long">TidyX</span></div>
+        {view === "explorer" ? <TabBar /> : <span className="grow" style={{ flex: 1 }} data-tauri-drag-region />}
+        <WindowControls />
       </header>
       {!narrow && (
         <nav className="rail" aria-label="Sections">
@@ -88,6 +96,7 @@ export function App() {
             </button>
           ))}
           <span className="sp" />
+          <button className="iconbtn" aria-label="Settings" title="Settings" onClick={() => useUI.getState().setSettingsOpen(true)}><Icon name="settings" /></button>
         </nav>
       )}
       {view === "explorer" && <Sidebar />}
@@ -128,6 +137,7 @@ export function App() {
       <QuickLook />
       <ExtractModal />
       <PropsModal />
+      <SettingsModal />
       <DialogHost />
       <Toast />
     </div>

@@ -1,7 +1,7 @@
 mod cmds;
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU32};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64};
 use std::sync::{Arc, Mutex};
 use tidyx_core::cleaner::ScanResult;
 use tidyx_core::diag::Diag;
@@ -14,6 +14,8 @@ pub struct AppState {
     pub clean_scans: Mutex<HashMap<String, ScanResult>>,
     pub device: Mutex<Option<Arc<AdbDevice>>>,
     pub cancel: Arc<AtomicBool>,
+    /// Per pane group: bumped on every folder change so stale folder-size walks stop early.
+    pub size_epochs: Mutex<HashMap<String, Arc<AtomicU64>>>,
     pub diag: Diag,
 }
 
@@ -25,6 +27,7 @@ pub fn run() {
             clean_scans: Default::default(),
             device: Default::default(),
             cancel: Arc::new(AtomicBool::new(false)),
+            size_epochs: Default::default(),
             diag: Diag::new(2000),
         })
         .invoke_handler(tauri::generate_handler![
@@ -34,6 +37,9 @@ pub fn run() {
             cmds::fs_copy,
             cmds::fs_move,
             cmds::fs_undo_move,
+            cmds::dir_size,
+            cmds::dir_sizes_reset,
+            cmds::open_path,
             cmds::fs_rename,
             cmds::fs_trash,
             cmds::fs_delete,

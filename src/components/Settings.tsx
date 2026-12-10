@@ -1,0 +1,45 @@
+import { useSettings } from "../lib/settings";
+import { useUI, type Theme } from "../lib/ui";
+
+const THEMES: { id: Theme; label: string }[] = [
+  { id: "glass", label: "Glass" },
+  { id: "mica", label: "Mica" },
+  { id: "neu", label: "Soft" },
+];
+
+function Switch({ on, label, hint, onChange }: { on: boolean; label: string; hint?: string; onChange: (v: boolean) => void }) {
+  return (
+    <div className={`toggle ${on ? "on" : ""}`} role="switch" aria-checked={on} tabIndex={0} onClick={() => onChange(!on)} onKeyDown={(e) => (e.key === " " || e.key === "Enter") && (e.preventDefault(), onChange(!on))}>
+      <span className="sw" />
+      <span>
+        {label}
+        {hint && <span className="hint" style={{ display: "block" }}>{hint}</span>}
+      </span>
+    </div>
+  );
+}
+
+export function SettingsModal() {
+  const open = useUI((s) => s.settingsOpen);
+  const close = () => useUI.getState().setSettingsOpen(false);
+  const theme = useUI((s) => s.theme);
+  const setTheme = useUI((s) => s.setTheme);
+  const { singleClick, set } = useSettings();
+  if (!open) return null;
+  return (
+    <div className="scrim on" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+      <div className="modal glass" role="dialog" aria-modal="true" aria-label="Settings" onKeyDown={(e) => e.key === "Escape" && close()}>
+        <h2>Settings</h2>
+        <div className="label" style={{ marginTop: 16 }}>Files</div>
+        <Switch on={singleClick} label="Open items with a single click" hint="Ctrl-click or Shift-click still selects without opening." onChange={(v) => set({ singleClick: v })} />
+        <div className="label" style={{ marginTop: 16 }}>Appearance</div>
+        <div className="seg" role="radiogroup" aria-label="Theme" style={{ width: "fit-content" }}>
+          {THEMES.map((t) => (
+            <button key={t.id} role="radio" aria-checked={theme === t.id} className={theme === t.id ? "on" : ""} onClick={() => setTheme(t.id)}>{t.label}</button>
+          ))}
+        </div>
+        <div className="actions"><button className="btn pri" autoFocus onClick={close}>Done</button></div>
+      </div>
+    </div>
+  );
+}

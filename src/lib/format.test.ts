@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fmtBytes, fmtDate, joinPath, leafName, parentPath } from "./format";
+import { fmtBytes, fmtDate, joinPath, leafName, normalizePath, parentPath } from "./format";
 
 describe("format", () => {
   it("uses binary units with one decimal", () => {
@@ -28,5 +28,16 @@ describe("format", () => {
     expect(parentPath("adb://1.2.3.4:5555/")).toBeNull();
     expect(leafName("C:\\Users\\fitz\\")).toBe("fitz");
     expect(leafName("C:\\")).toBe("C:\\");
+  });
+});
+
+describe("normalizePath", () => {
+  it("fixes drives, slashes, quotes and trailing separators", () => {
+    expect(normalizePath("D:")).toBe("D:\\");
+    expect(normalizePath("d:/Downloads/")).toBe("d:\\Downloads");
+    expect(normalizePath('  "D:\\Games\\"  ')).toBe("D:\\Games");
+    expect(normalizePath("D:\\")).toBe("D:\\");
+    expect(normalizePath("/sdcard/")).toBe("/sdcard");
+    expect(normalizePath("adb://1.2.3.4:5555/sdcard/")).toBe("adb://1.2.3.4:5555/sdcard/");
   });
 });

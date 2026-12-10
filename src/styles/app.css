@@ -235,3 +235,18 @@ select.btn option{background:#0F131B;color:var(--t1)}
 textarea{border:1px solid var(--line);outline:0}
 textarea:focus{border-color:var(--teal)}
 button:disabled{opacity:.4;cursor:default}
+
+/* frameless window */
+.topbar{padding-right:0}
+.brand *{pointer-events:none}
+.wc{display:flex;height:100%;margin-left:auto;flex:none}
+.wc button{width:46px;height:100%;display:grid;place-items:center;color:var(--t2);border-radius:0}
+.wc button:hover{background:var(--hover);color:var(--t1)}
+.wc button.close:hover{background:#C42B1C;color:#fff}
+.tabs>*{flex-shrink:0}
+.tabs .tab{flex-shrink:1}
+.addr{flex:1;min-width:0;height:40px;display:flex;align-items:center;gap:2px;padding:0 8px;border-radius:var(--r2);cursor:text;overflow:hidden}
+.addr input{flex:1;min-width:0;height:100%;background:none;border:0;outline:0;font:13px var(--f-mono);color:var(--t1)}
+.addr.edit{border-color:var(--teal)}
+.addr .fill{flex:1;align-self:stretch;min-width:16px}
+.row .sz.pending{color:var(--t3)}

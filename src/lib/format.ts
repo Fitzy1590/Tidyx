@@ -51,3 +51,15 @@ export function leafName(p: string): string {
   const t = p.replace(/[\\/]+$/, "");
   return DRIVE.test(t) ? t + "\\" : t.split(/[\\/]/).pop() || p;
 }
+
+/** Cleans a typed or pasted path: trims, strips quotes, fixes `D:` and `D:/x` for Windows drives. Remote paths pass through. */
+export function normalizePath(input: string): string {
+  let p = input.trim().replace(/^"(.*)"$/, "$1").trim();
+  if (p.startsWith("adb://")) return p;
+  if (/^[A-Za-z]:/.test(p)) {
+    p = p.replace(/\//g, "\\");
+    if (/^[A-Za-z]:$/.test(p)) return p + "\\";
+    return p.length > 3 ? p.replace(/\\+$/, "") : p.slice(0, 2) + "\\";
+  }
+  return p.length > 1 ? p.replace(/\/+$/, "") : p;
+}

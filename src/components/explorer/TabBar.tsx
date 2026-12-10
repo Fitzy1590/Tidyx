@@ -9,7 +9,7 @@ export function TabBar() {
   const active = useTabs((s) => s.active);
   const { activate, closeTab, newTab } = useTabs.getState();
   return (
-    <div className="tabs" role="tablist">
+    <div className="tabs" role="tablist" data-tauri-drag-region>
       {tabs.map((t) => (
         <div key={t.id} role="tab" aria-selected={t.id === active} tabIndex={0} className={`tab ${t.id === active ? "on" : ""}`} onClick={() => activate(t.id)} onAuxClick={() => closeTab(t.id)} onKeyDown={(e) => e.key === "Enter" && activate(t.id)}>
           <Icon name="folder" className="ic-folder" size={16} />

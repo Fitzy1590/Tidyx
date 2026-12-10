@@ -139,6 +139,39 @@ pub fn fs_delete(app: AppHandle, items: Vec<String>) -> Result<()> {
     r
 }
 
+/// Starts a new folder-size generation. Walks from older generations stop at their next check.
+#[tauri::command]
+pub fn dir_sizes_reset(state: State<'_, AppState>, group: String) -> u64 {
+    let epoch = state.size_epochs.lock().unwrap().entry(group).or_default().clone();
+    epoch.fetch_add(1, Ordering::SeqCst) + 1
+}
+
+/// Folder size in bytes, or null when a newer generation cancelled the walk.
+#[tauri::command]
+pub async fn dir_size(state: State<'_, AppState>, group: String, path: String, epoch: u64) -> Result<Option<u64>> {
+    let cur = state.size_epochs.lock().unwrap().entry(group).or_default().clone();
+    tauri::async_runtime::spawn_blocking(move || explorer::dir_size(Path::new(&path), &|| cur.load(Ordering::Relaxed) != epoch))
+        .await
+        .map_err(|e| AppError::new("join", e.to_string()))
+}
+
+/// Opens a file with its default app. Local paths only.
+#[tauri::command]
+pub fn open_path(path: String) -> Result<()> {
+    let p = Path::new(&path);
+    if !p.exists() {
+        return Err(AppError::new("not_found", "file no longer exists").at(p));
+    }
+    #[cfg(windows)]
+    let mut cmd = std::process::Command::new("explorer");
+    #[cfg(target_os = "macos")]
+    let mut cmd = std::process::Command::new("open");
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut cmd = std::process::Command::new("xdg-open");
+    cmd.arg(p).spawn()?;
+    Ok(())
+}
+
 #[tauri::command]
 pub fn fs_properties(path: String) -> Result<Properties> {
     explorer::properties(Path::new(&path))

@@ -6,12 +6,19 @@ import { pushUndo, undoDepth } from "../../lib/explorer/undo";
 import { call, errMessage } from "../../lib/ipc";
 import { fmtBytes, fmtDate, joinPath, leafName, parentPath } from "../../lib/format";
 import { useUI } from "../../lib/ui";
+import { useSettings } from "../../lib/settings";
 import type { Entry } from "../../lib/types";
 import { FileTypeIcon, Icon, isArchive, kindOf } from "../Icon";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 
 export const DRAG_MIME = "application/x-tidyx";
 const cache = new Map<string, Entry[]>();
+
+/** Folder sizes by `path|modified`. A folder's mtime changes when its direct children do; Refresh clears all. */
+const sizeCache = new Map<string, number>();
+const SIZE_CACHE_MAX = 5000;
+const sizeKey = (dir: string, e: Entry) => `${joinPath(dir, e.name)}|${e.modified ?? 0}`;
+export const clearSizeCache = () => sizeCache.clear();
 
 export function readDrag(e: React.DragEvent): DragItem[] | null {
   const raw = e.dataTransfer.getData(DRAG_MIME);
@@ -22,10 +29,10 @@ export function readDrag(e: React.DragEvent): DragItem[] | null {
   }
 }
 
-export function sortEntries(list: Entry[], sort: { key: SortKey; asc: boolean }): Entry[] {
+export function sortEntries(list: Entry[], sort: { key: SortKey; asc: boolean }, sizeOf: (e: Entry) => number = (e) => e.size): Entry[] {
   const dir = sort.asc ? 1 : -1;
   const cmp = (a: Entry, b: Entry) =>
-    sort.key === "size" ? a.size - b.size : sort.key === "modified" ? (a.modified ?? 0) - (b.modified ?? 0) : a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+    sort.key === "size" ? sizeOf(a) - sizeOf(b) : sort.key === "modified" ? (a.modified ?? 0) - (b.modified ?? 0) : a.name.toLowerCase().localeCompare(b.name.toLowerCase());
   return [...list].sort((a, b) => Number(b.is_dir) - Number(a.is_dir) || cmp(a, b) * dir);
 }
 
@@ -41,6 +48,8 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
   const [entries, setEntries] = useState<Entry[]>(() => cache.get(path) ?? []);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(!cache.has(path));
+  const [sizeTick, setSizeTick] = useState(0);
+  const singleClick = useSettings((s) => s.singleClick);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -75,10 +84,46 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
     };
   }, [path, refresh]);
 
+  // Folder sizes: up to 3 walks at a time, in display order. Leaving the folder cancels them in Rust.
+  const remotePath = isRemote(path);
+  useEffect(() => {
+    if (remotePath || !path) return;
+    const todo = entries.filter((e) => e.is_dir && !e.is_symlink && !sizeCache.has(sizeKey(path, e)));
+    if (!todo.length) return;
+    let alive = true;
+    void (async () => {
+      const epoch = await call<number>("dir_sizes_reset", { group: pane });
+      let next = 0;
+      const worker = async () => {
+        while (alive && next < todo.length) {
+          const e = todo[next++];
+          try {
+            const n = await call<number | null>("dir_size", { group: pane, path: joinPath(path, e.name), epoch });
+            if (n == null) continue;
+            if (sizeCache.size >= SIZE_CACHE_MAX) sizeCache.delete(sizeCache.keys().next().value as string);
+            sizeCache.set(sizeKey(path, e), n);
+            if (alive) setSizeTick((t) => t + 1);
+          } catch {
+            /* unreadable folder: leave the size blank */
+          }
+        }
+      };
+      await Promise.all([worker(), worker(), worker()]);
+    })();
+    return () => {
+      alive = false;
+      void call("dir_sizes_reset", { group: pane });
+    };
+  }, [entries, path, pane, remotePath, refresh]);
+
+  const sizeOf = (e: Entry): number => (e.is_dir ? sizeCache.get(sizeKey(path, e)) ?? 0 : e.size);
+
   const rows = useMemo(() => {
     const q = filter.trim().toLowerCase();
-    return sortEntries(q ? entries.filter((e) => e.name.toLowerCase().includes(q)) : entries, tab.sort);
-  }, [entries, filter, tab.sort]);
+    return sortEntries(q ? entries.filter((e) => e.name.toLowerCase().includes(q)) : entries, tab.sort, sizeOf);
+    // sizeTick re-sorts when a folder size arrives
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entries, filter, tab.sort, sizeTick, path]);
 
   const v = useVirtualizer({ count: rows.length, getScrollElement: () => scroller.current, estimateSize: () => rowH, overscan: 12 });
 
@@ -108,8 +153,9 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
   const setSel = (names: string[]) => st().setSelection(pane, names);
   const open = (e: Entry) => {
     if (e.is_dir) st().navigate(pane, joinPath(path, e.name));
-    else if (isArchive(e.name) && !remote) ui.getState().setExtract({ path: joinPath(path, e.name), size: e.size });
-    else ui.getState().setQuicklook(true);
+    else if (remote) ui.getState().setQuicklook(true);
+    else if (isArchive(e.name)) ui.getState().setExtract({ path: joinPath(path, e.name), size: e.size });
+    else void run(call("open_path", { path: joinPath(path, e.name) }), "Opening…");
   };
 
   const trash = async (permanent: boolean) => {
@@ -183,7 +229,11 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
     const name = rows[i].name;
     if (e.ctrlKey || e.metaKey) setSel(selected.has(name) ? tab.selection.filter((n) => n !== name) : [...tab.selection, name]);
     else if (e.shiftKey) setSel(rows.slice(Math.min(anchor.current, i), Math.max(anchor.current, i) + 1).map((r) => r.name));
-    else (setSel([name]), (anchor.current = i));
+    else {
+      setSel([name]);
+      anchor.current = i;
+      if (singleClick) open(rows[i]);
+    }
   };
 
   const menuItems = (): MenuItem[] => {
@@ -274,7 +324,7 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
                   style={{ height: rowH, transform: `translateY(${vi.start}px)` }}
                   draggable
                   onClick={(ev) => onRowClick(ev, vi.index)}
-                  onDoubleClick={() => open(e)}
+                  onDoubleClick={() => !singleClick && open(e)}
                   onContextMenu={(ev) => {
                     ev.preventDefault();
                     if (!isSel) setSel([e.name]);
@@ -298,7 +348,9 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
                 >
                   <FileTypeIcon name={e.name} dir={e.is_dir} />
                   <span className="nm">{e.name}</span>
-                  <span className="sz">{e.is_dir ? "" : fmtBytes(e.size)}</span>
+                  <span className={`sz ${e.is_dir && !remote && !sizeCache.has(sizeKey(path, e)) ? "pending" : ""}`}>
+                    {e.is_dir ? (remote ? "" : sizeCache.has(sizeKey(path, e)) ? fmtBytes(sizeCache.get(sizeKey(path, e))!) : "…") : fmtBytes(e.size)}
+                  </span>
                   <span className="dt">{fmtDate(e.modified)}</span>
                   <span className="kd">{kindOf(e.name, e.is_dir)}</span>
                 </div>

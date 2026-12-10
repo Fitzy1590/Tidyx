@@ -20,6 +20,10 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - [x] Tabs, history, persistence, dual-pane (vitest 8 + Playwright vs mock)
 - [x] File ops with journal, trash (core, 8 tests); UI wired (clipboard, DnD, F2/Del/F5/F6, Properties). Conflict prompt (ask) not built: UI always renames on conflict
 - [x] Undo (Ctrl+Z + toast button) for rename, move, copy (copies go to Recycle Bin). Core `move_exact` tested; flow verified vs mock. Recycle Bin restore for deletes: NOT built. Permanent delete, shred, clean are not undoable by design
+- [x] Folder sizes (background walk, 3 at a time, cancelled on navigation, cached by path+mtime; core `dir_size` 4 tests). Windows behaviour on huge folders untested
+- [x] Editable address bar (click, Ctrl+L, F4, Alt+D; validates before navigating), single-click-open setting (persisted), Settings modal (single click, theme)
+- [x] Frameless window with tabs in the title bar and custom min/max/close. NOT tested on Windows. No Win11 snap-layout flyout (native feature lost with `decorations: false`)
+- [x] Double-click/Enter on a non-archive file opens it with the default app (`open_path`, via explorer.exe). Space still opens QuickLook
 - [~] Virtualized list renders only visible rows; no 100k-row perf measurement yet
 
 ## Phase 4 — Disk analyzer

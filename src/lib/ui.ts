@@ -34,6 +34,9 @@ interface UI {
   extract: { path: string; size: number } | null;
   props: string | null;
   refresh: number;
+  settingsOpen: boolean;
+  /** Incremented to ask the address bar to enter edit mode. */
+  addrEdit: number;
   setView: (v: View) => void;
   setTheme: (t: Theme) => void;
   say: (msg: string, error?: boolean, action?: ToastAction) => void;
@@ -45,6 +48,8 @@ interface UI {
   setExtract: (e: UI["extract"]) => void;
   setProps: (p: string | null) => void;
   bump: () => void;
+  setSettingsOpen: (b: boolean) => void;
+  editAddress: () => void;
 }
 
 let toastId = 0;
@@ -59,6 +64,8 @@ export const useUI = create<UI>((set, get) => ({
   extract: null,
   props: null,
   refresh: 0,
+  settingsOpen: false,
+  addrEdit: 0,
   setView: (view) => set({ view }),
   setTheme: (theme) => set({ theme }),
   say: (msg, error, action) => {
@@ -74,4 +81,6 @@ export const useUI = create<UI>((set, get) => ({
   setExtract: (extract) => set({ extract }),
   setProps: (props) => set({ props }),
   bump: () => set((s) => ({ refresh: s.refresh + 1 })),
+  setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+  editAddress: () => set((s) => ({ view: "explorer", addrEdit: s.addrEdit + 1 })),
 }));
