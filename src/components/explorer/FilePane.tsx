@@ -8,7 +8,7 @@ import { fmtBytes, fmtDate, joinPath, leafName, parentPath } from "../../lib/for
 import { useUI } from "../../lib/ui";
 import { useSettings } from "../../lib/settings";
 import type { Entry } from "../../lib/types";
-import { FileTypeIcon, Icon, isArchive, kindOf } from "../Icon";
+import { FileTypeIcon, Icon, isArchive, kindClass, kindOf } from "../Icon";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 
 export const DRAG_MIME = "application/x-tidyx";
@@ -352,7 +352,7 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
                     {e.is_dir ? (remote ? "" : sizeCache.has(sizeKey(path, e)) ? fmtBytes(sizeCache.get(sizeKey(path, e))!) : "…") : fmtBytes(e.size)}
                   </span>
                   <span className="dt">{fmtDate(e.modified)}</span>
-                  <span className="kd">{kindOf(e.name, e.is_dir)}</span>
+                  <span className={`kd ${kindClass(e.name, e.is_dir)}`}>{kindOf(e.name, e.is_dir)}</span>
                 </div>
               );
             })}

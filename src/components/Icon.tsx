@@ -49,3 +49,21 @@ export function kindOf(name: string, dir: boolean): string {
   const e = extOf(name);
   return e ? `${e.toUpperCase()} file` : "File";
 }
+
+const EXE = ["exe", "msi", "bat", "cmd", "ps1", "apk", "dll"];
+const DOC = ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "rtf"];
+
+/** Colour group for the Type column; classes are `.k-*` in app.css. */
+export function kindClass(name: string, dir: boolean): string {
+  if (dir) return "k-dir";
+  const e = extOf(name);
+  if (e === "torrent") return "k-tor";
+  if (EXE.includes(e)) return "k-exe";
+  if (isArchive(name)) return "k-arc";
+  if (isVideo(name)) return "k-vid";
+  if (isAudio(name)) return "k-aud";
+  if (isImage(name)) return "k-img";
+  if (DOC.includes(e)) return "k-doc";
+  if (isCode(name)) return "k-code";
+  return "";
+}
