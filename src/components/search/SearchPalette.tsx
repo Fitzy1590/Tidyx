@@ -66,15 +66,15 @@ export function SearchPalette() {
     set(false);
     const tabs = useTabs.getState();
     useUI.getState().setView("explorer");
-    if (h.is_dir && !reveal) return tabs.navigate("L", h.path);
+    if (h.is_dir && !reveal) return tabs.navigate(tabs.focus, h.path);
     if (!h.is_dir && !reveal) {
       try { await call("open_path", { path: h.path }); } catch (e) { useUI.getState().say(errMessage(e), true); }
       return;
     }
     const dir = parentPath(h.path);
     if (dir) {
-      tabs.navigate("L", dir);
-      tabs.setSelection("L", [h.name]);
+      tabs.navigate(tabs.focus, dir);
+      tabs.setSelection(tabs.focus, [h.name]);
     }
   };
 

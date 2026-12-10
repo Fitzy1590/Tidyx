@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { useTabs, activeTab } from "../../lib/explorer/tabStore";
+import { useTabs, paneTab } from "../../lib/explorer/tabStore";
 import { call } from "../../lib/ipc";
 import { fmtBytes, joinPath } from "../../lib/format";
 import { useDevices } from "../../lib/remote/deviceStore";
@@ -69,8 +69,8 @@ export function Sidebar() {
   const [places, setPlaces] = useState<Place[]>([]);
   const devices = useDevices((s) => s.devices);
   const { bookmarks, recents, visit, bookmark } = usePlaces();
-  const cur = useTabs((s) => activeTab(s).path);
-  const go = (p: string) => useTabs.getState().navigate("L", p);
+  const cur = useTabs((s) => paneTab(s, s.focus).path);
+  const go = (p: string) => useTabs.getState().navigate(useTabs.getState().focus, p);
   const setView = useUI((s) => s.setView);
   useEffect(() => {
     void call<Volume[]>("volumes").then(setVols);
