@@ -5,3 +5,4 @@ pub mod archive;
 pub mod cleaner;
 pub mod tools;
 pub mod diag;
+pub mod remote;

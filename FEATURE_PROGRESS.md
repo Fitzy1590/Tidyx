@@ -12,7 +12,7 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 ## Phase 2 — Foundation
 - [ ] Tauri 2 + React + Vite scaffold, tokens.css, fonts bundled
 - [ ] Job runner + progress events
-- [ ] Diagnostics toggle + redaction + export
+- [x] Diagnostics toggle + redaction + export (core, 4 tests)
 - [ ] Stop hook verified against real build
 
 ## Phase 3 — Explorer core
@@ -32,23 +32,23 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - [ ] Destination modal, shell integration
 
 ## Phase 6 — Junk cleaner
-- [ ] Target registry + dry-run
-- [ ] Android cache intent
+- [x] Target registry + dry-run + guarded clean (core, 13 tests)
+- [ ] Android cache intent (Kotlin plugin, Phase 10)
 
 ## Phase 7 — QuickLook preview
 - [ ] Image, text, code, Markdown
 - [ ] PDF, video, audio waveform
 
 ## Phase 8 — Remote ADB
-- [ ] Crate evaluation (TLS pairing)
-- [ ] Pairing, mDNS discovery
-- [ ] Remote tab + transfer queue
+- [x] Crate evaluation: adb_client 4.0.1 connects directly over TLS but pairs only via a running `adb` server (source-verified)
+- [~] Pairing via adb server + mDNS wrapper: compiles, NOT tested (no device)
+- [x] Transfer engine (progress, cancel, name sanitizing) tested on in-memory fake; real AdbDevice untested
 
 ## Phase 9 — Power utilities
-- [ ] Batch renamer
-- [ ] Duplicate finder
-- [ ] Speed test
-- [ ] Shredder (with SSD warning)
+- [x] Batch renamer (core, tests)
+- [x] Duplicate finder (core, tests)
+- [x] Speed test (core; results approximate, page cache)
+- [x] Shredder (core, overwrite verified); SSD warning is UI copy
 
 ## Phase 10 — Android + TV polish
 - [ ] Kotlin plugin, permissions flow
