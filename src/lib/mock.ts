@@ -136,7 +136,7 @@ export async function mockCall(cmd: string, a: Record<string, unknown>): Promise
       return names.map((n, i) => ({ id: node * 10 + i + 1, name: node === 0 ? n : `${n}-${node}`, size: (sizes[n] ?? 2e9) / (node + 1) * (1 - i * 0.04), alloc: 0, is_dir: !n.includes(".") })).slice(0, Number(a.limit));
     }
     case "disk_top": return mockTop();
-    case "programs_list": await wait(150); return MOCK_PROGRAMS;
+    case "programs_list": await wait(150); return [...MOCK_PROGRAMS, ...MOCK_FILLER];
     case "program_uninstall": await wait(500); return 0;
     case "leftovers_scan": await wait(400); return mockLeftovers(String(a.mode));
     case "leftovers_delete": { await wait(200); const ids = a.ids as string[]; return { deleted: ids.filter((i) => i !== "r1"), failed: [], needs_admin: ids.filter((i) => i === "r1") }; }
@@ -221,3 +221,4 @@ function mockLeftovers(mode: string) {
   ];
   return mode === "safe" ? base.filter((x) => x.confidence === "likely") : base;
 }
+const MOCK_FILLER = Array.from({ length: 120 }, (_, i) => ({ id: `HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\F${i}`, name: `Sample app ${String(i + 1).padStart(3, "0")}`, publisher: i % 3 ? "Sample Co" : "", version: "1.0", install_location: null, install_date: i % 5 ? `2024-0${(i % 9) + 1}-1${i % 9}` : null, size: (i + 1) * 3 * 2 ** 20, uninstall_string: "u", quiet_uninstall_string: null }));

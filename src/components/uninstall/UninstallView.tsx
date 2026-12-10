@@ -11,6 +11,31 @@ const ROW = 48;
 const MODES: ScanMode[] = ["safe", "moderate", "advanced"];
 const label = (m: string) => m[0].toUpperCase() + m.slice(1);
 
+/** Own component so the virtualizer is created with its scroll container. A shared one kept the old scroll offset after the review screen. */
+function ProgRows({ rows, pick, setPick }: { rows: Program[]; pick: string | null; setPick: (id: string) => void }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const v = useVirtualizer({ count: rows.length, getScrollElement: () => scroller.current, estimateSize: () => ROW, overscan: 10 });
+  return (
+    <div className="pglist" ref={scroller} role="listbox" aria-label="Installed programs">
+      <div style={{ height: v.getTotalSize(), position: "relative" }}>
+        {v.getVirtualItems().map((r) => {
+          const p = rows[r.index];
+          return (
+            <div key={p.id} role="option" aria-selected={pick === p.id} tabIndex={0} className={`pgrow ${pick === p.id ? "sel" : ""}`} style={{ position: "absolute", top: 0, left: 0, right: 0, height: ROW, transform: `translateY(${r.start}px)` }}
+              onClick={() => setPick(p.id)} onKeyDown={(e) => e.key === "Enter" && setPick(p.id)}>
+              <span className="pgico" />
+              <span className="pgname">{p.name}</span>
+              <span className="muted pgpub">{p.publisher || "-"}</span>
+              <span className="mono sz" style={{ width: 88, textAlign: "right" }}>{p.size ? fmtBytes(p.size) : "-"}</span>
+              <span className="mono sz" style={{ width: 104, textAlign: "right" }}>{p.install_date ?? "-"}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function UninstallView() {
   const say = useUI((s) => s.say);
   const [list, setList] = useState<Program[] | null>(null);
@@ -22,7 +47,6 @@ export default function UninstallView() {
   const [busy, setBusy] = useState("");
   const [review, setReview] = useState<{ prog: Program; items: Leftover[]; note: string } | null>(null);
   const [on, setOn] = useState<Set<string>>(new Set());
-  const scroller = useRef<HTMLDivElement>(null);
 
   const load = useCallback(() => {
     setList(null);
@@ -32,7 +56,6 @@ export default function UninstallView() {
 
   const rows = useMemo(() => filterSort(list ?? [], q, order.sort, order.rev), [list, q, order]);
   const prog = rows.find((p) => p.id === pick) ?? null;
-  const v = useVirtualizer({ count: rows.length, getScrollElement: () => scroller.current, estimateSize: () => ROW, overscan: 10 });
 
   const scanLeftovers = async (p: Program, note: string) => {
     setBusy("Looking for leftovers…");
@@ -157,24 +180,8 @@ export default function UninstallView() {
               );
             })}
           </div>
-          <div className="pglist" ref={scroller} role="listbox" aria-label="Installed programs">
-            {list && !rows.length && <p className="muted" style={{ padding: 16 }}>{list.length ? "No program matches." : "No programs found."}</p>}
-            <div style={{ height: v.getTotalSize(), position: "relative" }}>
-              {v.getVirtualItems().map((r) => {
-                const p = rows[r.index];
-                return (
-                  <div key={p.id} role="option" aria-selected={pick === p.id} tabIndex={0} className={`pgrow ${pick === p.id ? "sel" : ""}`} style={{ position: "absolute", top: 0, left: 0, right: 0, height: ROW, transform: `translateY(${r.start}px)` }}
-                    onClick={() => setPick(p.id)} onKeyDown={(e) => e.key === "Enter" && setPick(p.id)}>
-                    <span className="pgico" />
-                    <span className="pgname">{p.name}</span>
-                    <span className="muted pgpub">{p.publisher || "-"}</span>
-                    <span className="mono sz" style={{ width: 88, textAlign: "right" }}>{p.size ? fmtBytes(p.size) : "-"}</span>
-                    <span className="mono sz" style={{ width: 104, textAlign: "right" }}>{p.install_date ?? "-"}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          {list && !rows.length && <p className="muted" style={{ padding: 16 }}>{list.length ? "No program matches." : "No programs found."}</p>}
+          <ProgRows rows={rows} pick={pick} setPick={setPick} />
         </div>
         <aside className="pgside glass" aria-label="Selected program">
           {prog ? (
