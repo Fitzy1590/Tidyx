@@ -136,6 +136,10 @@ export async function mockCall(cmd: string, a: Record<string, unknown>): Promise
       return names.map((n, i) => ({ id: node * 10 + i + 1, name: node === 0 ? n : `${n}-${node}`, size: (sizes[n] ?? 2e9) / (node + 1) * (1 - i * 0.04), alloc: 0, is_dir: !n.includes(".") })).slice(0, Number(a.limit));
     }
     case "disk_top": return mockTop();
+    case "programs_list": await wait(150); return MOCK_PROGRAMS;
+    case "program_uninstall": await wait(500); return 0;
+    case "leftovers_scan": await wait(400); return mockLeftovers(String(a.mode));
+    case "leftovers_delete": await wait(200); return { deleted: a.ids, failed: [] };
     case "disk_ext": return { mp4: { count: 410, bytes: 65e9 }, exe: { count: 12000, bytes: 115e9 }, dll: { count: 80000, bytes: 51e9 }, jpg: { count: 21000, bytes: 25e9 }, zip: { count: 90, bytes: 7e9 } };
     case "archive_list": return { format: "SevenZ", items: ["DCIM/a.jpg", "DCIM/b.jpg", "notes.txt"].map((p, i) => ({ path: p, size: 2e6 + i, is_dir: false })), total_bytes: 4e6 };
     case "archive_extract": emit("transfer://progress", { file: String(a.path), bytes_done: 1, bytes_total: 1, bytes_per_sec: 1e8 }); return { dest: `${a.base}\\out`, report: { files: 3, bytes: 4e6, skipped_links: 0 } };
@@ -198,4 +202,21 @@ function mockTop() {
   const totals: Record<string, { category: string; bytes: number; count: number }> = {};
   for (const f of files) { const t = (totals[f.category] ??= { category: f.category, bytes: 0, count: 0 }); t.bytes += f.alloc; t.count++; }
   return { totals: Object.values(totals).sort((a, b) => b.bytes - a.bytes), files };
+}
+
+const MOCK_PROGRAMS = [
+  ["Adobe Creative Cloud", "Adobe Inc.", 4.82, "2024-02-11"], ["Steam", "Valve Corporation", 2.1, "2023-08-30"], ["Visual Studio Build Tools 2022", "Microsoft", 9.4, "2024-01-17"],
+  ["Epic Games Launcher", "Epic Games", 1.15, "2024-05-03"], ["7-Zip 23.01", "Igor Pavlov", 0.006, "2023-12-01"], ["Spotify", "Spotify AB", 0.34, "2024-06-21"],
+  ["Discord", "Discord Inc.", 0.41, "2024-06-24"], ["VLC media player", "VideoLAN", 0.18, "2023-09-14"], ["Old Toolbar Helper", "Unknown", 0.02, "2019-04-02"],
+].map(([name, publisher, gb, date], i) => ({ id: `HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\P${i}`, name, publisher, version: "1.0", install_location: `C:\\Program Files\\${name}`, install_date: date, size: Number(gb) * 2 ** 30, uninstall_string: "u", quiet_uninstall_string: null }));
+function mockLeftovers(mode: string) {
+  const base = [
+    { id: "f0", kind: "folder", path: "C:\\Users\\fitz\\.nuget\\packages", size: 3.2 * GB, confidence: "check" },
+    { id: "f1", kind: "folder", path: "C:\\Users\\fitz\\AppData\\Local\\VisualStudio\\17.0_5f1c", size: 2.1 * GB, confidence: "likely" },
+    { id: "f2", kind: "folder", path: "C:\\ProgramData\\VisualStudio\\Packages", size: 1.8 * GB, confidence: "likely" },
+    { id: "r0", kind: "registry", path: "HKCU\\Software\\VisualStudio\\17.0_5f1c", size: 0, confidence: "likely" },
+    { id: "r1", kind: "registry", path: "HKLM\\SOFTWARE\\WOW6432Node\\VisualStudio\\Setup", size: 0, confidence: "likely" },
+    { id: "r2", kind: "registry", path: "HKLM\\SOFTWARE\\WOW6432Node\\VisualStudio\\Licenses", size: 0, confidence: "check" },
+  ];
+  return mode === "safe" ? base.filter((x) => x.confidence === "likely") : base;
 }

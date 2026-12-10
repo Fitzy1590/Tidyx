@@ -7,6 +7,7 @@ use tidyx_core::cleaner::ScanResult;
 use tidyx_core::diag::Diag;
 use tidyx_core::disk::Tree;
 use tidyx_core::remote::adb::AdbDevice;
+use tidyx_core::uninstall::{Leftover, Program};
 
 pub struct AppState {
     pub scans: Mutex<HashMap<u32, Tree>>,
@@ -16,6 +17,9 @@ pub struct AppState {
     pub cancel: Arc<AtomicBool>,
     /// Per pane group: bumped on every folder change so stale folder-size walks stop early.
     pub size_epochs: Mutex<HashMap<String, Arc<AtomicU64>>>,
+    /// Last program list and last leftover scan. Deletes take ids from these, never paths from the UI.
+    pub programs: Mutex<Vec<Program>>,
+    pub leftovers: Mutex<HashMap<String, Leftover>>,
     pub diag: Diag,
 }
 
@@ -28,6 +32,8 @@ pub fn run() {
             device: Default::default(),
             cancel: Arc::new(AtomicBool::new(false)),
             size_epochs: Default::default(),
+            programs: Default::default(),
+            leftovers: Default::default(),
             diag: Diag::new(2000),
         })
         .invoke_handler(tauri::generate_handler![
@@ -48,6 +54,10 @@ pub fn run() {
             cmds::disk_children,
             cmds::disk_ext,
             cmds::disk_top,
+            cmds::programs_list,
+            cmds::program_uninstall,
+            cmds::leftovers_scan,
+            cmds::leftovers_delete,
             cmds::archive_list,
             cmds::archive_extract,
             cmds::recent_dests,

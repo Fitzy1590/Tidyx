@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export type View = "explorer" | "remote" | "disk" | "cleaner" | "tools";
+export type View = "explorer" | "remote" | "disk" | "cleaner" | "programs" | "tools";
 export type Theme = "glass" | "mica" | "neu";
 
 export interface Clip {

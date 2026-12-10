@@ -1,7 +1,7 @@
 import {
   Archive, ArrowLeft, ArrowRight, ArrowUp, Brush, Check, ChevronRight, ClipboardPaste, Code, Columns2, Copy, Eye, File as FileIcon,
   FileText, Folder, Gauge, Hash, HardDrive, Image as ImageIcon, Info, MonitorSmartphone, Music, PieChart, Pencil, Plus, Scissors,
-  Minus, RefreshCw, Search, Settings, Square, Smartphone, Trash2, TriangleAlert, Tv, Wrench, X, Film, FileX,
+  Minus, PackageX, RefreshCw, Search, Settings, Square, Smartphone, Trash2, TriangleAlert, Tv, Wrench, X, Film, FileX,
 } from "lucide-react";
 import type { LucideProps } from "lucide-react";
 
@@ -9,7 +9,7 @@ const ICONS = {
   archive: Archive, back: ArrowLeft, fwd: ArrowRight, up: ArrowUp, cleaner: Brush, check: Check, chev: ChevronRight, paste: ClipboardPaste,
   code: Code, split: Columns2, copy: Copy, eye: Eye, file: FileIcon, text: FileText, folder: Folder, gauge: Gauge, hash: Hash, drive: HardDrive,
   image: ImageIcon, info: Info, remote: MonitorSmartphone, music: Music, disk: PieChart, edit: Pencil, plus: Plus, cut: Scissors, search: Search, refresh: RefreshCw, min: Minus, max: Square,
-  settings: Settings, phone: Smartphone, trash: Trash2, alert: TriangleAlert, tv: Tv, tools: Wrench, x: X, video: Film, shred: FileX,
+  settings: Settings, phone: Smartphone, trash: Trash2, alert: TriangleAlert, tv: Tv, tools: Wrench, uninstall: PackageX, x: X, video: Film, shred: FileX,
 } as const;
 
 export type IconName = keyof typeof ICONS;

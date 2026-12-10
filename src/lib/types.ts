@@ -131,3 +131,26 @@ export interface TopReport {
   totals: CategoryTotal[];
   files: TopFile[];
 }
+export interface Program {
+  id: string;
+  name: string;
+  publisher: string;
+  version: string;
+  install_location: string | null;
+  install_date: string | null;
+  size: number;
+  uninstall_string: string;
+  quiet_uninstall_string: string | null;
+}
+export type ScanMode = "safe" | "moderate" | "advanced";
+export interface Leftover {
+  id: string;
+  kind: "file" | "folder" | "registry";
+  path: string;
+  size: number;
+  confidence: "likely" | "check";
+}
+export interface LeftoverReport {
+  deleted: string[];
+  failed: [string, string][];
+}

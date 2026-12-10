@@ -20,6 +20,7 @@ import { WindowControls } from "./components/WindowControls";
 const DiskView = lazy(() => import("./components/disk/DiskView"));
 const CleanerView = lazy(() => import("./components/cleaner/CleanerView"));
 const RemoteView = lazy(() => import("./components/remote/RemoteView"));
+const UninstallView = lazy(() => import("./components/uninstall/UninstallView"));
 const ToolsView = lazy(() => import("./components/tools/ToolsView"));
 
 const RAIL: { v: View; icon: IconName; label: string }[] = [
@@ -27,6 +28,7 @@ const RAIL: { v: View; icon: IconName; label: string }[] = [
   { v: "remote", icon: "remote", label: "Devices" },
   { v: "disk", icon: "disk", label: "Disk usage" },
   { v: "cleaner", icon: "cleaner", label: "Cleaner" },
+  { v: "programs", icon: "uninstall", label: "Programs" },
   { v: "tools", icon: "tools", label: "Tools" },
 ];
 
@@ -114,6 +116,7 @@ export function App() {
             {view === "disk" && <DiskView />}
             {view === "cleaner" && <CleanerView />}
             {view === "remote" && <RemoteView />}
+            {view === "programs" && <UninstallView />}
             {view === "tools" && <ToolsView />}
           </Suspense>
         )}

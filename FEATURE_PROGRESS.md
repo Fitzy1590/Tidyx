@@ -66,3 +66,10 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 
 ## Look
 - [x] Geist for chrome, JetBrains Mono for data only, teal accent, neutral file icons (variant A of the design vote). Replaces Inter and Outfit. Verified vs mock; not yet seen on Windows
+
+## Phase 7 — Program uninstaller (Revo-style)
+- [x] Core (Linux-tested): Uninstall-key parser, leftover matcher with Safe/Moderate/Advanced depth, protected-name and registry-key allow lists, install-size fill, env roots
+- [x] UI: Programs view (search, sort, scan depth, optional restore point, Uninstall, Forced uninstall) and leftover review (likely items ticked, confirm, Recycle Bin, .reg backup). Verified vs mock only (14 Playwright checks)
+- [~] Windows layer (winreg list, `cmd /C` uninstall run, `Checkpoint-Computer`, `reg export` + `reg delete`) type-checks for the Windows target but has NEVER been run. Needs a real Windows test, ideally on a throwaway program
+- [ ] NOT built: Hunter mode (crosshair picker), Android uninstall, Autorun manager, Browsers cleaner
+- Known limits: uninstallers that hand off to a second process can return before they finish, so scan leftovers after the program is gone; the restore point and some uninstallers need administrator rights

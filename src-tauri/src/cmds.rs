@@ -10,6 +10,7 @@ use tidyx_core::disk::{self, Child, ExtStat};
 use tidyx_core::error::{AppError, Result};
 use tidyx_core::explorer::{self, Conflict, Entry, Properties};
 use tidyx_core::remote::{self, adb::AdbDevice, RemoteEntry, RemoteFs};
+use tidyx_core::uninstall::{self, Kind, Leftover, Program, ScanMode};
 use tidyx_core::tools::{self, DupGroup, RenamePlan, Rule};
 
 fn paths(v: &[String]) -> Vec<PathBuf> {
@@ -220,6 +221,90 @@ pub fn disk_top(state: State<'_, AppState>, scan: u32, per_cat: usize) -> Result
 pub fn disk_ext(state: State<'_, AppState>, scan: u32) -> Result<std::collections::HashMap<String, ExtStat>> {
     let g = state.scans.lock().unwrap();
     Ok(g.get(&scan).ok_or_else(|| AppError::new("no_scan", "unknown scan id"))?.ext.clone())
+}
+
+// ---------- uninstall ----------
+
+#[tauri::command]
+pub async fn programs_list(state: State<'_, AppState>) -> Result<Vec<Program>> {
+    let list = tauri::async_runtime::spawn_blocking(|| {
+        let mut l = uninstall::list_programs()?;
+        uninstall::fill_sizes(&mut l);
+        Ok::<_, AppError>(l)
+    })
+    .await
+    .map_err(|e| AppError::new("join", e.to_string()))??;
+    *state.programs.lock().unwrap() = list.clone();
+    Ok(list)
+}
+
+fn program_by_id(state: &AppState, id: &str) -> Result<Program> {
+    state.programs.lock().unwrap().iter().find(|p| p.id == id).cloned().ok_or_else(|| AppError::new("no_program", "unknown program, reload the list"))
+}
+
+/// Optional restore point, then the program's own uninstaller. Returns its exit code.
+#[tauri::command]
+pub async fn program_uninstall(app: AppHandle, state: State<'_, AppState>, id: String, quiet: bool, restore_point: bool) -> Result<i32> {
+    let p = program_by_id(&state, &id)?;
+    let name = p.name.clone();
+    let r = tauri::async_runtime::spawn_blocking(move || {
+        if restore_point {
+            uninstall::create_restore_point(&format!("TidyX: before uninstalling {}", p.name))?;
+        }
+        uninstall::run_uninstall(&p, quiet)
+    })
+    .await
+    .map_err(|e| AppError::new("join", e.to_string()))?;
+    log_op(&app, "uninstall", &[PathBuf::from(name)], r.is_ok());
+    r
+}
+
+#[tauri::command]
+pub async fn leftovers_scan(state: State<'_, AppState>, id: String, mode: ScanMode) -> Result<Vec<Leftover>> {
+    let p = program_by_id(&state, &id)?;
+    let shared = state.programs.lock().unwrap().iter().any(|o| o.id != p.id && !o.publisher.is_empty() && o.publisher.eq_ignore_ascii_case(&p.publisher));
+    let found = tauri::async_runtime::spawn_blocking(move || {
+        let roots = uninstall::roots_from_env(|k| std::env::var(k).ok());
+        let mut v = uninstall::scan_files(&p, mode, &roots, shared);
+        v.extend(uninstall::scan_registry(&p, mode, &uninstall::registry_listing(&p), uninstall::key_exists(&p.id), shared));
+        v
+    })
+    .await
+    .map_err(|e| AppError::new("join", e.to_string()))?;
+    *state.leftovers.lock().unwrap() = found.iter().map(|l| (l.id.clone(), l.clone())).collect();
+    Ok(found)
+}
+
+#[derive(Serialize)]
+pub struct LeftoverReport {
+    deleted: Vec<String>,
+    failed: Vec<(String, String)>,
+}
+
+/// Files and folders go to the Recycle Bin. Registry keys are exported to a `.reg` backup first.
+#[tauri::command]
+pub fn leftovers_delete(app: AppHandle, state: State<'_, AppState>, ids: Vec<String>) -> Result<LeftoverReport> {
+    let backup = app.path().app_local_data_dir().map_err(|e| AppError::new("path", e.to_string()))?.join("registry-backups");
+    let mut rep = LeftoverReport { deleted: vec![], failed: vec![] };
+    for id in ids {
+        let Some(l) = state.leftovers.lock().unwrap().get(&id).cloned() else {
+            rep.failed.push((id, "not in the last scan".into()));
+            continue;
+        };
+        let r = match l.kind {
+            Kind::Registry => uninstall::delete_registry_key(&l.path, &backup),
+            _ => explorer::trash(Path::new(&l.path)),
+        };
+        log_op(&app, "leftover", &[PathBuf::from(&l.path)], r.is_ok());
+        match r {
+            Ok(()) => {
+                state.leftovers.lock().unwrap().remove(&id);
+                rep.deleted.push(id);
+            }
+            Err(e) => rep.failed.push((id, e.message)),
+        }
+    }
+    Ok(rep)
 }
 
 // ---------- archive ----------
