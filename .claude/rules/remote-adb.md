@@ -2,7 +2,7 @@
 paths:
   - "src/lib/remote/**"
   - "src/components/remote/**"
-  - "src-tauri/src/remote/**"
+  - "crates/core/src/remote/**"
 ---
 # Remote ADB engine
 

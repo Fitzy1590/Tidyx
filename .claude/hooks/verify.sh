@@ -6,9 +6,9 @@ input="$(cat)"
 if echo "$input" | grep -q '"stop_hook_active"[[:space:]]*:[[:space:]]*true'; then exit 0; fi
 cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
 fail=0
-if [ -f src-tauri/Cargo.toml ] && command -v cargo >/dev/null; then
-  cargo check --offline --manifest-path src-tauri/Cargo.toml -q 2>/tmp/tidyx-verify.log || fail=1
-  [ $fail -eq 0 ] && { cargo test --offline --manifest-path src-tauri/Cargo.toml -q >>/tmp/tidyx-verify.log 2>&1 || fail=1; }
+if [ -f Cargo.toml ] && command -v cargo >/dev/null; then
+  cargo check --offline -q 2>/tmp/tidyx-verify.log || fail=1
+  [ $fail -eq 0 ] && { cargo test --offline -q >>/tmp/tidyx-verify.log 2>&1 || fail=1; }
 fi
 if [ -f package.json ] && [ -d node_modules ]; then
   npx --no-install tsc --noEmit >>/tmp/tidyx-verify.log 2>&1 || fail=1

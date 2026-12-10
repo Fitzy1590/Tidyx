@@ -63,7 +63,7 @@ Out of scope for v1: macOS, Linux, iOS, Tizen. Note: "SDB" is Samsung's Tizen br
 
 ## 4. Subsystems
 
-### 4.1 Explorer core (`src/lib/explorer`, `src/components/explorer`, `src-tauri/src/explorer`)
+### 4.1 Explorer core (`src/lib/explorer`, `src/components/explorer`, `crates/core/src/explorer`)
 - Lazy tree: children load on expand via `list_dir(path, depth=1)`. Cache invalidated by filesystem watcher (`notify` crate).
 - Multi-tab: each tab holds path, history stack, sort, view mode, selection, scroll offset.
 - Dual-pane: two independent tab groups; F5 copy / F6 move to opposite pane.
@@ -71,7 +71,7 @@ Out of scope for v1: macOS, Linux, iOS, Tizen. Note: "SDB" is Samsung's Tizen br
 - Drag-and-drop between panes, tabs, tree nodes and to/from Windows Explorer (OS drag via Tauri drag-drop events).
 - Acceptance: 100k-entry folder test fixture scrolls without dropped frames on reference hardware.
 
-### 4.2 Remote device engine (`src/lib/remote`, `src/components/remote`, `src-tauri/src/remote`)
+### 4.2 Remote device engine (`src/lib/remote`, `src/components/remote`, `crates/core/src/remote`)
 - Pairing (Android 11+): `adb pair` flow with 6-digit code; discovery via mDNS service `_adb-tls-pairing._tcp`, connection via `_adb-tls-connect._tcp`. [ESTABLISHED]
 - Legacy: TCP 5555 after `adb tcpip 5555` (requires one USB session or a device that exposes it). [ESTABLISHED]
 - Implementation: native Rust ADB client (candidate crate `adb_client`) so Android-to-TV works without a bundled `adb` binary. [UNCERTAIN] — verify crate supports TLS pairing (SPAKE2) before committing; fallback is bundling platform-tools `adb.exe` on Windows only.
@@ -79,7 +79,7 @@ Out of scope for v1: macOS, Linux, iOS, Tizen. Note: "SDB" is Samsung's Tizen br
 - Transfers: queued, resumable at file granularity, live bytes/s and ETA in status bar. APK drop triggers install prompt (`pm install`).
 - Security: pairing keys stored in OS keystore (Windows Credential Manager / Android Keystore). Never logged.
 
-### 4.3 Disk analyzer (`src/lib/disk`, `src/components/disk`, `src-tauri/src/disk`)
+### 4.3 Disk analyzer (`src/lib/disk`, `src/components/disk`, `crates/core/src/disk`)
 - Windows elevated path: open `\\.\C:` and parse `$MFT` records directly (candidate crate `ntfs`). Requires Administrator. [ESTABLISHED requirement] Speed claims to be measured, not promised.
 - Non-elevated path: parallel walker (`jwalk` or `rayon` + `std::fs`). Used on Windows without admin, non-NTFS volumes, and Android.
 - Output: compact tree (u32 ids, interned names) sent to frontend in chunks.
@@ -87,7 +87,7 @@ Out of scope for v1: macOS, Linux, iOS, Tizen. Note: "SDB" is Samsung's Tizen br
 - Extension breakdown table: extension, count, total bytes, % of volume.
 - Android: scans shared storage only; `Android/data` and `Android/obb` are not readable on Android 11+ without root. [ESTABLISHED]
 
-### 4.4 Archive extractor (`src/lib/archive`, `src/components/archive`, `src-tauri/src/archive`)
+### 4.4 Archive extractor (`src/lib/archive`, `src/components/archive`, `crates/core/src/archive`)
 | Format | Crate | Note |
 |---|---|---|
 | ZIP | `zip` | [ESTABLISHED] |
@@ -100,7 +100,7 @@ Out of scope for v1: macOS, Linux, iOS, Tizen. Note: "SDB" is Samsung's Tizen br
 - Destination modal: recent paths (last 10), create-subfolder toggle, overwrite policy (ask / skip / rename / overwrite).
 - Windows shell: Win11 top-level context menu requires an `IExplorerCommand` handler plus package identity (sparse MSIX). Legacy registry verbs appear only under "Show more options". [ESTABLISHED]
 
-### 4.5 Junk cleaner (`src/lib/cleaner`, `src/components/cleaner`, `src-tauri/src/cleaner`)
+### 4.5 Junk cleaner (`src/lib/cleaner`, `src/components/cleaner`, `crates/core/src/cleaner`)
 | Target | Risk | Platform |
 |---|---|---|
 | `%TEMP%`, `C:\Windows\Temp` (skip files in use) | Safe | Win |
@@ -114,19 +114,19 @@ Out of scope for v1: macOS, Linux, iOS, Tizen. Note: "SDB" is Samsung's Tizen br
 - Browser caches skipped with a warning while the browser is running.
 - UI: grouped checkboxes, live reclaimable total, risk badge per row, dry-run list before clean.
 
-### 4.6 QuickLook preview (`src/lib/preview`, `src/components/preview`, `src-tauri/src/preview`)
+### 4.6 QuickLook preview (`src/lib/preview`, `src/components/preview`, `crates/core/src/preview`)
 - Spacebar toggles overlay; arrow keys move selection while open; Esc closes.
 - Images (incl. large: downscaled thumbnail first), video/audio via HTML5 media + Tauri asset protocol, PDF via `pdf.js`, Markdown via `markdown-it` (sanitized), code via `shiki`.
 - 4K video: depends on WebView2 codecs. HEVC needs the Windows HEVC extension. [ESTABLISHED] H.264/VP9/AV1 expected to work. [PLAUSIBLE]
 - Audio waveform computed in Rust (`symphonia`) and drawn on canvas.
 
-### 4.7 Power utilities (`src/lib/tools`, `src/components/tools`, `src-tauri/src/tools`)
+### 4.7 Power utilities (`src/lib/tools`, `src/components/tools`, `crates/core/src/tools`)
 - Batch renamer: pattern tokens (`{name}`, `{n:3}`, `{date}`) and regex with live preview; collision detection before apply; undo via journal.
 - Duplicate finder: group by size → partial hash (first 64KB) → full SHA-256. Hard links detected and excluded.
 - Speed test: sequential read/write (1MB blocks) and random 4K, with unbuffered I/O (`FILE_FLAG_NO_BUFFERING`) on Windows. Android results labelled approximate (page cache). [PLAUSIBLE]
 - Shredder: N-pass overwrite then delete. UI must state: overwrite is not reliable on SSDs and flash (wear levelling, TRIM); recommend full-disk encryption. [ESTABLISHED]
 
-### 4.8 Diagnostics (`src/lib/diag`, `src-tauri/src/diag`)
+### 4.8 Diagnostics (`src/lib/diag`, `crates/core/src/diag`)
 - Toggle in Settings, default OFF. When off: no log file opened, log macros compile to a level check only.
 - Redaction filter: tokens, passwords, cookies, ADB pairing keys, API keys → `[REDACTED]`. Unit tests required.
 - "Export diagnostic package": one `.txt` with app version, OS, sanitized settings snapshot, last 2000 log lines with timestamps.

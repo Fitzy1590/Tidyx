@@ -2,7 +2,7 @@
 paths:
   - "src/lib/cleaner/**"
   - "src/components/cleaner/**"
-  - "src-tauri/src/cleaner/**"
+  - "crates/core/src/cleaner/**"
 ---
 # Junk cleaner
 

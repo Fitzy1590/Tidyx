@@ -15,7 +15,8 @@ Stack: Tauri 2 (Rust core) + React/TypeScript/Vite frontend + Kotlin Tauri plugi
 src/                    React frontend
   lib/<subsystem>/      TS state, IPC wrappers, pure logic
   components/<subsystem>/  UI components
-src-tauri/src/<subsystem>/ Rust commands and engines
+crates/core/src/<subsystem>/ Rust engines (pure, Linux-testable)
+src-tauri/src/cmds.rs   thin Tauri command shell over tidyx-core
 plugins/tidyx-android/  Kotlin Tauri plugin (SAF, MediaStore, StorageManager)
 ```
 Subsystems: `explorer`, `remote`, `disk`, `archive`, `cleaner`, `preview`, `tools`, `diag`.
@@ -25,8 +26,8 @@ Subsystems: `explorer`, `remote`, `disk`, `archive`, `cleaner`, `preview`, `tool
 - `npm run tauri dev` — desktop app
 - `npm run tauri android dev` — Android build
 - `npm test` — Vitest
-- `cargo test --manifest-path src-tauri/Cargo.toml` — Rust tests
-- `cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings`
+- `cargo test` (workspace default member: tidyx-core) — Rust tests
+- `cargo clippy -- -D warnings`; shell: `cargo check -p tidyx`
 
 ## Working rules
 1. Read before touch. Audit target files before writing a diff.

@@ -2,7 +2,7 @@
 paths:
   - "src/lib/archive/**"
   - "src/components/archive/**"
-  - "src-tauri/src/archive/**"
+  - "crates/core/src/archive/**"
 ---
 # Archive extractor
 

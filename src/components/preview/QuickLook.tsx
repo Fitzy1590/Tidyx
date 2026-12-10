@@ -62,7 +62,7 @@ export function QuickLook() {
 
   useEffect(() => {
     if (!open) return;
-    const k = (e: KeyboardEvent) => (e.key === "Escape" || e.key === " ") && (e.preventDefault(), set(false));
+    const k = (e: KeyboardEvent) => e.key === "Escape" && set(false);
     addEventListener("keydown", k);
     return () => removeEventListener("keydown", k);
   }, [open, set]);

@@ -2,7 +2,7 @@
 paths:
   - "src/lib/disk/**"
   - "src/components/disk/**"
-  - "src-tauri/src/disk/**"
+  - "crates/core/src/disk/**"
 ---
 # Disk analyzer
 

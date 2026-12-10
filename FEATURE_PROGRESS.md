@@ -10,45 +10,49 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - [ ] Owner sign-off on SPEC §6 open decisions
 
 ## Phase 2 — Foundation
-- [ ] Tauri 2 + React + Vite scaffold, tokens.css, fonts bundled
-- [ ] Job runner + progress events
+- [x] Tauri 2 shell (`cargo check -p tidyx` passes on Linux) + React/Vite UI, fonts bundled; `tauri dev` window and Windows/Android builds NOT run
+- [~] Progress events (`transfer://progress`) for archive + remote; no generic job runner
 - [x] Diagnostics toggle + redaction + export (core, 4 tests)
-- [ ] Stop hook verified against real build
+- [x] Stop hook runs workspace `cargo check/test` + tsc + vitest, exit 0
 
 ## Phase 3 — Explorer core
-- [x] list_dir (core, tested); lazy tree UI pending
-- [ ] Tabs, history, dual-pane
-- [x] File ops with journal, trash (core, 8 tests); UI wiring pending
-- [ ] 100k virtualization test
+- [x] list_dir (core, tested); lazy sidebar tree UI (Playwright vs mock)
+- [x] Tabs, history, persistence, dual-pane (vitest 8 + Playwright vs mock)
+- [x] File ops with journal, trash (core, 8 tests); UI wired (clipboard, DnD, F2/Del/F5/F6, Properties). Conflict prompt (ask) not built: UI always renames on conflict
+- [~] Virtualized list renders only visible rows; no 100k-row perf measurement yet
 
 ## Phase 4 — Disk analyzer
 - [x] Parallel walker + compact tree (core, tests)
-- [ ] Treemap (squarify + cushion)
+- [x] Treemap: squarify (tested) + canvas, zoom by click, ext breakdown (Playwright vs mock; fake cushion shading is a gradient, not true cushion shading)
 - [~] MFT parser verified on synthetic NTFS image (Linux). Raw `\\.\C:` open + elevated helper process: NOT built or tested (needs Windows)
 
 ## Phase 5 — Archive extractor
 - [x] ZIP/TAR/GZ, zip-slip tests (core)
 - [x] 7Z, RAR (real fixtures), ISO 9660 (synthetic; no Joliet/Rock Ridge)
-- [ ] Destination modal, shell integration
+- [x] Destination modal (recent paths, subfolder toggle, progress, password prompt) + context menu Extract Here/To Folder/…
+- [ ] Windows Explorer shell integration (Win11 context menu): NOT built
 
 ## Phase 6 — Junk cleaner
 - [x] Target registry + dry-run + guarded clean (core, 13 tests)
+- [x] Cleaner UI: scan, tick/untick, live reclaim total, risk badges, 2-step confirm for Windows Update (Playwright vs mock)
 - [ ] Android cache intent (Kotlin plugin, Phase 10)
 
 ## Phase 7 — QuickLook preview
-- [ ] Image, text, code, Markdown
-- [ ] PDF, video, audio waveform
+- [x] Image, video, audio (asset protocol), text/code (plain, no highlighting), Markdown (minimal: headings, paragraphs, inline code; escaped)
+- [ ] PDF, syntax highlighting, audio waveform, HEVC check: NOT built
 
 ## Phase 8 — Remote ADB
 - [x] Crate evaluation: adb_client 4.0.1 connects directly over TLS but pairs only via a running `adb` server (source-verified)
 - [~] Pairing via adb server + mDNS wrapper: compiles, NOT tested (no device)
 - [x] Transfer engine (progress, cancel, name sanitizing) tested on in-memory fake; real AdbDevice untested
+- [x] Devices UI: discover, pair, connect, device tabs, drag between local and device (Playwright vs mock only)
 
 ## Phase 9 — Power utilities
 - [x] Batch renamer (core, tests)
 - [x] Duplicate finder (core, tests)
 - [x] Speed test (core; results approximate, page cache)
-- [x] Shredder (core, overwrite verified); SSD warning is UI copy
+- [x] Shredder (core, overwrite verified); SSD warning shown in UI
+- [x] Tools UI (rename preview/apply, dupes, speed, shred confirm, diagnostics toggle/export) vs mock. Paths are typed one per line: no native file picker yet
 
 ## Phase 10 — Android + TV polish
 - [ ] Kotlin plugin, permissions flow

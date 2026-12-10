@@ -62,7 +62,7 @@ export function App() {
 
   const p = xfer ?? transfer;
   return (
-    <div id="app" className={narrow ? "phone" : ""}>
+    <div id="app" className={narrow ? "phone" : view !== "explorer" ? "noside" : ""}>
       <header className="topbar">
         <div className="brand"><b>X</b><span className="long">TidyX</span></div>
         {view === "explorer" && <TabBar />}

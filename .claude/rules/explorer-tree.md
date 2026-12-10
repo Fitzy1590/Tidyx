@@ -2,7 +2,7 @@
 paths:
   - "src/lib/explorer/**"
   - "src/components/explorer/**"
-  - "src-tauri/src/explorer/**"
+  - "crates/core/src/explorer/**"
 ---
 # Explorer tree and tabs
 

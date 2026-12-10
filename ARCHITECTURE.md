@@ -22,7 +22,7 @@ Android only: Kotlin plugin (plugins/tidyx-android)
   - SAF tree access, MediaStore, StorageManager intents, Keystore
 ```
 
-## 2. Rust crate layout (`src-tauri/src`)
+## 2. Rust crate layout (`crates/core/src` engines; `src-tauri/src/cmds.rs` command shell)
 | Module | Responsibility | Key crates |
 |---|---|---|
 | `explorer` | list, stat, watch, copy/move/rename/trash/delete, properties | `notify`, `trash`, `walkdir` |
