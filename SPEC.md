@@ -33,7 +33,7 @@ Out of scope for v1: macOS, Linux, iOS, Tizen. Note: "SDB" is Samsung's Tizen br
 - Accent teal `#00F2FE` (focus, selection, active tab). Emerald `#10B981` (success, Safe). Amber `#F59E0B` (Caution). Red `#EF4444` (Advanced, destructive).
 - Text: primary `#E6EDF3`, secondary `#8B95A7`, muted `#5B6577`.
 - Spacing: 8px grid (4px allowed for icon nudges only). Radius: 6 / 10 / 14.
-- Type: Outfit 600 headings, Inter 400/500 controls, JetBrains Mono 400 for paths, sizes, hashes, timestamps. Fonts bundled offline (all SIL OFL). [ESTABLISHED]
+- Type: Geist 500 headings, Geist 400/500 controls, JetBrains Mono 400 for sizes, hashes, timestamps only (not chrome text). Fonts bundled offline (all SIL OFL). [ESTABLISHED]
 - Touch targets ≥ 44×44px on every platform. Desktop rows may render at 32px visual height but hit area extends to 44px on touch input.
 - Icons: one stroke icon set (Lucide), 1.5px stroke. No emoji in UI.
 - Banned: purple-to-pink gradients, neon glow blobs, gradient text, uppercase tracked labels, pulsing decorations.

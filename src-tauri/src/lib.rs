@@ -47,6 +47,7 @@ pub fn run() {
             cmds::disk_scan,
             cmds::disk_children,
             cmds::disk_ext,
+            cmds::disk_top,
             cmds::archive_list,
             cmds::archive_extract,
             cmds::recent_dests,

@@ -210,6 +210,13 @@ pub fn disk_children(state: State<'_, AppState>, scan: u32, node: u32, limit: us
 }
 
 #[tauri::command]
+pub fn disk_top(state: State<'_, AppState>, scan: u32, per_cat: usize) -> Result<disk::TopReport> {
+    let g = state.scans.lock().unwrap();
+    let t = g.get(&scan).ok_or_else(|| AppError::new("no_scan", "unknown scan id"))?;
+    Ok(t.top_report(if cfg!(windows) { '\\' } else { '/' }, per_cat))
+}
+
+#[tauri::command]
 pub fn disk_ext(state: State<'_, AppState>, scan: u32) -> Result<std::collections::HashMap<String, ExtStat>> {
     let g = state.scans.lock().unwrap();
     Ok(g.get(&scan).ok_or_else(|| AppError::new("no_scan", "unknown scan id"))?.ext.clone())

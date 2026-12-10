@@ -19,7 +19,7 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - [x] list_dir (core, tested); lazy sidebar tree UI (Playwright vs mock)
 - [x] Tabs, history, persistence, dual-pane (vitest 8 + Playwright vs mock)
 - [x] File ops with journal, trash (core, 8 tests); UI wired (clipboard, DnD, F2/Del/F5/F6, Properties). Conflict prompt (ask) not built: UI always renames on conflict
-- [x] Undo (Ctrl+Z + toast button) for rename, move, copy (copies go to Recycle Bin). Core `move_exact` tested; flow verified vs mock. Recycle Bin restore for deletes: NOT built. Permanent delete, shred, clean are not undoable by design
+- [x] Undo verified on Windows by user (move, paste). Undo (Ctrl+Z + toast button) for rename, move, copy (copies go to Recycle Bin). Core `move_exact` tested; flow verified vs mock. Recycle Bin restore for deletes: NOT built. Permanent delete, shred, clean are not undoable by design
 - [x] Folder sizes (background walk, 3 at a time, cancelled on navigation, cached by path+mtime; core `dir_size` 4 tests). Windows behaviour on huge folders untested
 - [x] Editable address bar (click, Ctrl+L, F4, Alt+D; validates before navigating), single-click-open setting (persisted), Settings modal (single click, theme)
 - [x] Frameless window with tabs in the title bar and custom min/max/close. NOT tested on Windows. No Win11 snap-layout flyout (native feature lost with `decorations: false`)
@@ -29,6 +29,7 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 ## Phase 4 — Disk analyzer
 - [x] Parallel walker + compact tree (core, tests)
 - [x] Treemap: squarify (tested) + canvas, zoom by click, ext breakdown (Playwright vs mock; fake cushion shading is a gradient, not true cushion shading)
+- [x] Largest files by type (Games, Movies, Music, Photos, Archives, VMs, Documents, Apps, System): core `top_report` + `categorize` (tests), list with preview pane, Send to Recycle Bin, Delete permanently (confirm). Ranks by allocated size, files over 64 MB, 100 per type. Verified vs mock only; real-drive run, video first-frame preview and Windows delete NOT yet verified. Delete protection for System files is UI-only
 - [~] MFT parser verified on synthetic NTFS image (Linux). Raw `\\.\C:` open + elevated helper process: NOT built or tested (needs Windows)
 
 ## Phase 5 — Archive extractor
@@ -62,3 +63,6 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 ## Phase 10 — Android + TV polish
 - [ ] Kotlin plugin, permissions flow
 - [ ] TV leanback entry, D-pad focus audit
+
+## Look
+- [x] Geist for chrome, JetBrains Mono for data only, teal accent, neutral file icons (variant A of the design vote). Replaces Inter and Outfit. Verified vs mock; not yet seen on Windows

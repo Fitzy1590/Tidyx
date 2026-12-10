@@ -111,3 +111,23 @@ export interface AppError {
   message: string;
   path?: string | null;
 }
+export type Category = "games" | "movies" | "music" | "photos" | "archives" | "virtual_machines" | "documents" | "apps" | "system" | "other";
+export interface TopFile {
+  id: number;
+  name: string;
+  path: string;
+  size: number;
+  /** Allocated bytes on disk: the default display (disk-analyzer rule). */
+  alloc: number;
+  category: Category;
+  protected: boolean;
+}
+export interface CategoryTotal {
+  category: Category;
+  bytes: number;
+  count: number;
+}
+export interface TopReport {
+  totals: CategoryTotal[];
+  files: TopFile[];
+}

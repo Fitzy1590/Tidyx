@@ -5,6 +5,7 @@ import { squarify, type Tile } from "../../lib/disk/squarify";
 import { useUI } from "../../lib/ui";
 import type { Child, ExtStats, ScanInfo, Volume } from "../../lib/types";
 import { Icon } from "../Icon";
+import TopFiles from "./TopFiles";
 
 // Fixed hue per extension group; folders neutral. Teal/emerald/amber lead, no purple-pink.
 const COLORS: Record<string, string> = { video: "#00F2FE", exe: "#10B981", dll: "#0EA5A4", img: "#F59E0B", arch: "#D97706", other: "#64748B" };
@@ -20,6 +21,7 @@ export default function DiskView() {
   const [root, setRoot] = useState("");
   const [info, setInfo] = useState<ScanInfo | null>(null);
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<"files" | "map">("files");
   const [trail, setTrail] = useState<Crumb[]>([]);
   const [kids, setKids] = useState<Child[]>([]);
   const [ext, setExt] = useState<ExtStats>({});
@@ -114,6 +116,13 @@ export default function DiskView() {
         </div>
       )}
       {info && (
+        <div className="seg" role="tablist" aria-label="Disk view" style={{ alignSelf: "flex-start", marginBottom: 16 }}>
+          <button role="tab" aria-selected={mode === "files"} className={mode === "files" ? "on" : ""} onClick={() => setMode("files")}>Largest files</button>
+          <button role="tab" aria-selected={mode === "map"} className={mode === "map" ? "on" : ""} onClick={() => setMode("map")}>Treemap</button>
+        </div>
+      )}
+      {info && mode === "files" && <TopFiles scan={info.id} />}
+      {info && mode === "map" && (
         <div className="disk">
           <div className="card glass" style={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
             <div className="crumbs" style={{ height: 32, marginBottom: 8, flex: "none" }}>

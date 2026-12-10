@@ -135,6 +135,7 @@ export async function mockCall(cmd: string, a: Record<string, unknown>): Promise
       const node = Number(a.node);
       return names.map((n, i) => ({ id: node * 10 + i + 1, name: node === 0 ? n : `${n}-${node}`, size: (sizes[n] ?? 2e9) / (node + 1) * (1 - i * 0.04), alloc: 0, is_dir: !n.includes(".") })).slice(0, Number(a.limit));
     }
+    case "disk_top": return mockTop();
     case "disk_ext": return { mp4: { count: 410, bytes: 65e9 }, exe: { count: 12000, bytes: 115e9 }, dll: { count: 80000, bytes: 51e9 }, jpg: { count: 21000, bytes: 25e9 }, zip: { count: 90, bytes: 7e9 } };
     case "archive_list": return { format: "SevenZ", items: ["DCIM/a.jpg", "DCIM/b.jpg", "notes.txt"].map((p, i) => ({ path: p, size: 2e6 + i, is_dir: false })), total_bytes: 4e6 };
     case "archive_extract": emit("transfer://progress", { file: String(a.path), bytes_done: 1, bytes_total: 1, bytes_per_sec: 1e8 }); return { dest: `${a.base}\\out`, report: { files: 3, bytes: 4e6, skipped_links: 0 } };
@@ -182,4 +183,19 @@ export async function mockCall(cmd: string, a: Record<string, unknown>): Promise
     case "diag_export": return "TidyX diagnostic package\napp: TidyX 0.1.0 (mock)\n";
     default: throw { code: "mock", message: `mock: unknown command ${cmd}` };
   }
+}
+
+const GB = 2 ** 30;
+function mockTop() {
+  const F: [string, string, number, string][] = [
+    ["Textures_1.pak", "D:\\Games\\Baldurs Gate 3\\Data", 61.8, "games"], ["Dune.Part.Two.2024.2160p.REMUX.mkv", "D:\\Media\\Movies\\Dune Part Two (2024)", 38.4, "movies"],
+    ["basegame_1_engine.archive", "D:\\Games\\Cyberpunk 2077\\archive\\pc\\content", 24.6, "games"], ["Ubuntu-24.04-dev.vhdx", "D:\\VMs\\Ubuntu", 22.3, "virtual_machines"],
+    ["Oppenheimer.2023.1080p.BluRay.mkv", "D:\\Media\\Movies\\Oppenheimer (2023)", 14.2, "movies"], ["hiberfil.sys", "D:", 12.8, "system"],
+    ["backup-2024-03.zip", "D:\\Backups", 9.1, "archives"], ["pagefile.sys", "D:", 8.0, "system"], ["Win11_23H2_English_x64.iso", "D:\\Downloads", 6.7, "archives"],
+    ["Lossless-Library-2019.zip", "D:\\Music", 5.4, "archives"], ["IMG_RAW_Iceland-trip.png", "D:\\Photos\\2023", 4.9, "photos"], ["thesis-recordings.wav", "D:\\Documents\\Uni", 3.2, "music"],
+  ];
+  const files = F.map(([name, dir, gb, category], id) => ({ id: id + 1, name, path: `${dir}\\${name}`, size: gb * GB, alloc: gb * GB, category, protected: category === "system" }));
+  const totals: Record<string, { category: string; bytes: number; count: number }> = {};
+  for (const f of files) { const t = (totals[f.category] ??= { category: f.category, bytes: 0, count: 0 }); t.bytes += f.alloc; t.count++; }
+  return { totals: Object.values(totals).sort((a, b) => b.bytes - a.bytes), files };
 }
