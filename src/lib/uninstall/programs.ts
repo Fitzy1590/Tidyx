@@ -1,4 +1,4 @@
-import type { Leftover, Program } from "../types";
+import type { Leftover, Program, ProgramLeftovers } from "../types";
 
 export type ProgSort = "name" | "publisher" | "size" | "date";
 
@@ -26,3 +26,40 @@ export const MODE_NOTE: Record<"safe" | "moderate" | "advanced", string> = {
   moderate: "Also names that contain the program name, and a vendor folder nothing else uses.",
   advanced: "Also loose matches on distinctive words. Everything it adds needs your check.",
 };
+
+export const toggleOne = (set: Set<string>, id: string): Set<string> => {
+  const n = new Set(set);
+  if (!n.delete(id)) n.add(id);
+  return n;
+};
+
+/** Shift-click: tick every row from the anchor to the target in the current order. Falls back to a plain toggle. */
+export function tickRange(rows: Program[], set: Set<string>, anchor: string | null, target: string): Set<string> {
+  const a = rows.findIndex((r) => r.id === anchor);
+  const b = rows.findIndex((r) => r.id === target);
+  if (a < 0 || b < 0) return toggleOne(set, target);
+  const n = new Set(set);
+  for (let i = Math.min(a, b); i <= Math.max(a, b); i++) n.add(rows[i].id);
+  return n;
+}
+
+export const allTicked = (rows: Program[], set: Set<string>): boolean => rows.length > 0 && rows.every((r) => set.has(r.id));
+
+export function tickAll(rows: Program[], set: Set<string>, on: boolean): Set<string> {
+  const n = new Set(set);
+  for (const r of rows) (on ? n.add(r.id) : n.delete(r.id));
+  return n;
+}
+
+/**
+ * Items that start ticked for one program. After a normal uninstall nothing is ticked when the uninstaller
+ * did not exit cleanly or the program's own Uninstall key is still there: it may still be installed, and
+ * its install folder would then show up as a leftover. A forced removal asked for exactly that, so it ticks the likely items.
+ */
+export function defaultTicks(g: ProgramLeftovers, o: { forced: boolean; exitCode: number | null }): { ticked: Set<string>; warning: string | null } {
+  if (!o.forced) {
+    if (o.exitCode !== 0) return { ticked: new Set(), warning: `The uninstaller exited with code ${o.exitCode}. Nothing is ticked.` };
+    if (g.items.some((l) => l.path === g.program)) return { ticked: new Set(), warning: "Still listed as installed, its uninstaller may still be running. Nothing is ticked." };
+  }
+  return { ticked: likelyIds(g.items), warning: null };
+}

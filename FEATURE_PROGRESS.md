@@ -65,12 +65,13 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - [ ] TV leanback entry, D-pad focus audit
 
 ## Look
-- [x] Geist for chrome, JetBrains Mono for data only, teal accent, neutral file icons (variant A of the design vote). Replaces Inter and Outfit. Verified vs mock; not yet seen on Windows
+- [x] Geist everywhere (chrome, sizes, dates, paths, treemap labels) with tabular figures; code previews use the system monospace. Teal accent, neutral file icons (variant A of the design vote). Replaces Inter, Outfit and JetBrains Mono. Verified vs mock; not yet seen on Windows
 
 ## Phase 7 — Program uninstaller (Revo-style)
 - [x] Core (Linux-tested): Uninstall-key parser, leftover matcher with Safe/Moderate/Advanced depth, protected-name and registry-key allow lists, install-size fill, env roots
 - [x] UI: Programs view (search, sort, scan depth, optional restore point, Uninstall, Forced uninstall) and leftover review (likely items ticked, confirm, Recycle Bin, .reg backup). Verified vs mock only (14 Playwright checks)
 - [~] Windows layer (winreg list, `cmd /C` uninstall run, `Checkpoint-Computer`, `reg export` + `reg delete`) type-checks for the Windows target but has NEVER been run. Needs a real Windows test, ideally on a throwaway program
 - [x] Verified on Windows by user: real program list (134 programs), column sorting, forced-uninstall leftover scan, administrator prompt, elevated delete of an HKLM Uninstall key (Borderlands 4). Not yet verified: running a program's own uninstaller, restore point, HKCU keys, file and folder leftovers. Files and folders in Program Files still cannot be deleted elevated. Core job runner, allow-list re-check and expiry are tested on Linux
+- [x] Bulk uninstall: checkbox column, shift-range, select all, one batch (sequential uninstallers, Stop button, one restore point), one grouped leftover review, one admin prompt. A cancelled or failed uninstaller leaves that program's leftovers unticked with a warning. Verified vs mock only; not yet run on Windows
 - [ ] NOT built: Hunter mode (crosshair picker), Android uninstall, Autorun manager, Browsers cleaner
 - Known limits: uninstallers that hand off to a second process can return before they finish, so scan leftovers after the program is gone; the restore point and some uninstallers need administrator rights

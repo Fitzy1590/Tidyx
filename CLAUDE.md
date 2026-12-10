@@ -40,7 +40,7 @@ Subsystems: `explorer`, `remote`, `disk`, `archive`, `cleaner`, `preview`, `tool
 
 ## UI rules (summary — full list in SPEC.md §2)
 - Dark only by default. Tokens: bg `#0B0E14`, glass `rgba(255,255,255,0.05)` + 20px blur, teal `#00F2FE`, emerald `#10B981`, amber `#F59E0B`.
-- Fonts: Geist (headings and controls), JetBrains Mono (sizes, hashes, timestamps; not chrome text).
+- Fonts: Geist everywhere, including sizes, dates and paths, with tabular figures on numbers. Code previews use the system monospace.
 - 44px minimum touch target. 8px spacing grid. No emoji in controls. No purple-pink gradients, no glow blobs.
 - Lists over 500 rows must be virtualized.
 

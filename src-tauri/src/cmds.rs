@@ -259,19 +259,40 @@ pub async fn program_uninstall(app: AppHandle, state: State<'_, AppState>, id: S
     r
 }
 
+#[derive(Serialize)]
+pub struct ProgramLeftovers {
+    program: String,
+    name: String,
+    items: Vec<Leftover>,
+}
+
+/// Leftover scan for one or more programs. Item ids are made unique across the whole scan (`<n>:<id>`),
+/// and the whole result replaces the stored one, so a later delete can only name items from this scan.
 #[tauri::command]
-pub async fn leftovers_scan(state: State<'_, AppState>, id: String, mode: ScanMode) -> Result<Vec<Leftover>> {
-    let p = program_by_id(&state, &id)?;
-    let shared = state.programs.lock().unwrap().iter().any(|o| o.id != p.id && !o.publisher.is_empty() && o.publisher.eq_ignore_ascii_case(&p.publisher));
+pub async fn leftovers_scan(state: State<'_, AppState>, ids: Vec<String>, mode: ScanMode) -> Result<Vec<ProgramLeftovers>> {
+    let mut jobs: Vec<(Program, bool)> = Vec::new();
+    for id in &ids {
+        let p = program_by_id(&state, id)?;
+        let shared = state.programs.lock().unwrap().iter().any(|o| o.id != p.id && !o.publisher.is_empty() && o.publisher.eq_ignore_ascii_case(&p.publisher));
+        jobs.push((p, shared));
+    }
     let found = tauri::async_runtime::spawn_blocking(move || {
         let roots = uninstall::roots_from_env(|k| std::env::var(k).ok());
-        let mut v = uninstall::scan_files(&p, mode, &roots, shared);
-        v.extend(uninstall::scan_registry(&p, mode, &uninstall::registry_listing(&p), uninstall::key_exists(&p.id), shared));
-        v
+        jobs.into_iter()
+            .enumerate()
+            .map(|(n, (p, shared))| {
+                let mut v = uninstall::scan_files(&p, mode, &roots, shared);
+                v.extend(uninstall::scan_registry(&p, mode, &uninstall::registry_listing(&p), uninstall::key_exists(&p.id), shared));
+                for l in &mut v {
+                    l.id = format!("{n}:{}", l.id);
+                }
+                ProgramLeftovers { program: p.id, name: p.name, items: v }
+            })
+            .collect::<Vec<_>>()
     })
     .await
     .map_err(|e| AppError::new("join", e.to_string()))?;
-    *state.leftovers.lock().unwrap() = found.iter().map(|l| (l.id.clone(), l.clone())).collect();
+    *state.leftovers.lock().unwrap() = found.iter().flat_map(|g| g.items.iter()).map(|l| (l.id.clone(), l.clone())).collect();
     Ok(found)
 }
 

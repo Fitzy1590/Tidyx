@@ -72,7 +72,7 @@ export default function DiskView() {
       g.fillRect(t.x + 1, t.y + 1, t.w - 2, t.h - 2);
       if (t.w > 70 && t.h > 34) {
         g.fillStyle = t.c.is_dir ? "#E6EDF3" : "#04121A";
-        g.font = "500 12px 'JetBrains Mono Variable', monospace";
+        g.font = "500 12px 'Geist Variable', system-ui, sans-serif";
         g.fillText(t.c.name.slice(0, Math.floor(t.w / 7.5)), t.x + 8, t.y + 20);
         g.fillText(fmtBytes(t.c.size), t.x + 8, t.y + 36);
       }

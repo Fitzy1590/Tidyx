@@ -138,8 +138,12 @@ export async function mockCall(cmd: string, a: Record<string, unknown>): Promise
     case "disk_top": return mockTop();
     case "programs_list": await wait(150); return [...MOCK_PROGRAMS, ...MOCK_FILLER];
     case "program_uninstall": await wait(500); return 0;
-    case "leftovers_scan": await wait(400); return mockLeftovers(String(a.mode));
-    case "leftovers_delete": { await wait(200); const ids = a.ids as string[]; return { deleted: ids.filter((i) => i !== "r1"), failed: [], needs_admin: ids.filter((i) => i === "r1") }; }
+    case "leftovers_scan": {
+      await wait(400);
+      const all = [...MOCK_PROGRAMS, ...MOCK_FILLER];
+      return (a.ids as string[]).map((pid, n) => ({ program: pid, name: all.find((p) => p.id === pid)?.name ?? pid, items: mockLeftovers(String(a.mode)).map((l) => ({ ...l, id: `${n}:${l.id}` })) }));
+    }
+    case "leftovers_delete": { await wait(200); const ids = a.ids as string[]; return { deleted: ids.filter((i) => !i.endsWith("r1")), failed: [], needs_admin: ids.filter((i) => i.endsWith("r1")) }; }
     case "leftovers_delete_elevated": await wait(300); return { deleted: a.ids, failed: [], needs_admin: [] };
     case "disk_ext": return { mp4: { count: 410, bytes: 65e9 }, exe: { count: 12000, bytes: 115e9 }, dll: { count: 80000, bytes: 51e9 }, jpg: { count: 21000, bytes: 25e9 }, zip: { count: 90, bytes: 7e9 } };
     case "archive_list": return { format: "SevenZ", items: ["DCIM/a.jpg", "DCIM/b.jpg", "notes.txt"].map((p, i) => ({ path: p, size: 2e6 + i, is_dir: false })), total_bytes: 4e6 };

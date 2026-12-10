@@ -156,3 +156,8 @@ export interface LeftoverReport {
   /** Registry keys refused for lack of rights; the elevated step can delete them. */
   needs_admin: string[];
 }
+export interface ProgramLeftovers {
+  program: string;
+  name: string;
+  items: Leftover[];
+}
