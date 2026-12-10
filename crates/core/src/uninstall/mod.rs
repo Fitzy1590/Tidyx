@@ -62,6 +62,16 @@ pub fn fill_sizes(progs: &mut [Program]) {
     });
 }
 
+/// Message for a failed `reg.exe` call. It writes errors to stderr, not stdout.
+pub fn reg_error_message(stderr: &str, stdout: &str) -> String {
+    let text = [stderr, stdout].iter().map(|t| t.trim()).find(|t| !t.is_empty()).unwrap_or("reg.exe failed without a message");
+    if text.to_lowercase().contains("denied") {
+        "Access denied. Deleting this registry key needs administrator rights. Start TidyX as administrator and try again.".to_owned()
+    } else {
+        text.lines().next().unwrap_or(text).to_owned()
+    }
+}
+
 /// Registry hives the program list reads, and the only places leftovers may be deleted from.
 const SOFTWARE_ROOTS: [&str; 2] = ["HKCU\\SOFTWARE\\", "HKLM\\SOFTWARE\\"];
 /// Top-level keys under SOFTWARE that belong to Windows or are shared by many programs.
@@ -165,6 +175,13 @@ mod tests {
         let mut v = vec![mk(0), mk(7)];
         fill_sizes(&mut v);
         assert_eq!((v[0].size, v[1].size), (300, 7));
+    }
+
+    #[test]
+    fn reg_errors_read_stderr_and_explain_access_denied() {
+        assert!(reg_error_message("ERROR: Access is denied.\r\n", "").contains("administrator"));
+        assert_eq!(reg_error_message("", "The system was unable to find the specified registry key or value.\n"), "The system was unable to find the specified registry key or value.");
+        assert_eq!(reg_error_message(" ", ""), "reg.exe failed without a message");
     }
 
     #[test]

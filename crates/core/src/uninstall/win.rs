@@ -1,4 +1,4 @@
-use super::{norm, parse_program, registry_key_deletable, Program, RegListing};
+use super::{norm, parse_program, reg_error_message, registry_key_deletable, Program, RegListing};
 use crate::error::{AppError, Result};
 use std::collections::HashMap;
 use std::os::windows::process::CommandExt;
@@ -114,7 +114,7 @@ pub fn delete_registry_key(key: &str, backup_dir: &Path) -> Result<()> {
         if o.status.success() {
             Ok(())
         } else {
-            Err(AppError::new("registry", String::from_utf8_lossy(&o.stdout).trim().to_owned()))
+            Err(AppError::new("registry", reg_error_message(&String::from_utf8_lossy(&o.stderr), &String::from_utf8_lossy(&o.stdout))))
         }
     };
     run(&["export", key, &file.to_string_lossy(), "/y"])?;
