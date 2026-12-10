@@ -4,9 +4,13 @@ import type { AppError } from "./types";
 
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
+/** Tauri maps Rust snake_case parameter names to camelCase keys on the JS side. */
+export const camelArgs = (a: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(a).map(([k, v]) => [k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()), v]));
+
 /** Calls a Rust command. Outside Tauri (browser dev, Playwright) an in-memory mock answers instead. */
 export async function call<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
-  if (inTauri) return invoke<T>(cmd, args);
+  if (inTauri) return invoke<T>(cmd, camelArgs(args));
   const { mockCall } = await import("./mock");
   return mockCall(cmd, args) as Promise<T>;
 }
