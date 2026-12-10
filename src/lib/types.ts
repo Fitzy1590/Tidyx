@@ -6,6 +6,11 @@ export interface Entry {
   is_symlink: boolean;
   modified: number | null;
 }
+export interface Place {
+  name: string;
+  path: string;
+}
+
 export interface Volume {
   path: string;
   name: string;

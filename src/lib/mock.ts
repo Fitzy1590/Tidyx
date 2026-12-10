@@ -115,6 +115,7 @@ let sizeEpoch = 0;
 export async function mockCall(cmd: string, a: Record<string, unknown>): Promise<unknown> {
   await wait(5);
   switch (cmd) {
+    case "known_folders": return ["Desktop", "Downloads", "Documents", "Music", "Pictures", "Videos"].map((n) => ({ name: n, path: `C:\\Users\\fitz\\${n}` }));
     case "home_dir": return "C:\\Users\\fitz";
     case "volumes": return [
       { path: "C:\\", name: "System", total: 931.5 * 2 ** 30, free: 455.3 * 2 ** 30 },

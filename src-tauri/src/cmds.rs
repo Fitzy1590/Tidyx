@@ -44,6 +44,24 @@ pub fn home_dir() -> String {
 }
 
 #[derive(Serialize)]
+pub struct Place {
+    name: String,
+    path: String,
+}
+
+/// The user's standard folders that exist on disk (Desktop, Downloads, Documents, Music, Pictures, Videos).
+#[tauri::command]
+pub fn known_folders() -> Vec<Place> {
+    let home = std::path::PathBuf::from(home_dir());
+    ["Desktop", "Downloads", "Documents", "Music", "Pictures", "Videos"]
+        .iter()
+        .map(|n| (n, home.join(n)))
+        .filter(|(_, p)| p.is_dir())
+        .map(|(n, p)| Place { name: (*n).into(), path: p.to_string_lossy().into_owned() })
+        .collect()
+}
+
+#[derive(Serialize)]
 pub struct Volume {
     path: String,
     name: String,
