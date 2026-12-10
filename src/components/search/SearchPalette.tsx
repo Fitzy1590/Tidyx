@@ -1,0 +1,120 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useTabs } from "../../lib/explorer/tabStore";
+import { call, errMessage } from "../../lib/ipc";
+import { parentPath } from "../../lib/format";
+import { useUI } from "../../lib/ui";
+import type { SearchHit } from "../../lib/types";
+import { FileTypeIcon, Icon, kindClass } from "../Icon";
+
+type Filter = "all" | "folder" | "program" | "file";
+const FILTERS: [Filter, string][] = [["all", "All"], ["folder", "Folders"], ["program", "Programs"], ["file", "Files"]];
+const KIND_LABEL = { folder: "Folder", program: "Program", file: "File" } as const;
+
+export function SearchPalette() {
+  const open = useUI((s) => s.palette);
+  const set = useUI((s) => s.setPalette);
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const [hits, setHits] = useState<SearchHit[]>([]);
+  const [at, setAt] = useState(0);
+  const [status, setStatus] = useState({ indexed: 0, running: false });
+  const input = useRef<HTMLInputElement>(null);
+
+  const run = useCallback(async (text: string) => {
+    if (!text.trim()) return setHits([]);
+    try {
+      setHits(await call<SearchHit[]>("search_query", { q: text, limit: 200 }));
+    } catch (e) {
+      useUI.getState().say(errMessage(e), true);
+    }
+  }, []);
+
+  // Open: focus, and start the index the first time it is needed.
+  useEffect(() => {
+    if (!open) return;
+    setQ(""); setHits([]); setAt(0); setFilter("all");
+    requestAnimationFrame(() => input.current?.focus());
+    void call<{ indexed: number; running: boolean }>("search_status").then(async (s) => {
+      if (!s.indexed && !s.running) await call("search_start");
+      setStatus(await call("search_status"));
+    });
+  }, [open]);
+
+  // While the walk runs, show progress and refresh the results.
+  useEffect(() => {
+    if (!open || !status.running) return;
+    const t = setInterval(async () => {
+      setStatus(await call("search_status"));
+      void run(q);
+    }, 800);
+    return () => clearInterval(t);
+  }, [open, status.running, q, run]);
+
+  useEffect(() => {
+    if (!open) return;
+    const t = setTimeout(() => void run(q), 80);
+    return () => clearTimeout(t);
+  }, [open, q, run]);
+
+  const shown = filter === "all" ? hits : hits.filter((h) => h.kind === filter);
+  useEffect(() => setAt(0), [q, filter]);
+  useEffect(() => document.getElementById(`sp-${at}`)?.scrollIntoView({ block: "nearest" }), [at]);
+
+  if (!open) return null;
+
+  const go = async (h: SearchHit, reveal: boolean) => {
+    set(false);
+    const tabs = useTabs.getState();
+    useUI.getState().setView("explorer");
+    if (h.is_dir && !reveal) return tabs.navigate("L", h.path);
+    if (!h.is_dir && !reveal) {
+      try { await call("open_path", { path: h.path }); } catch (e) { useUI.getState().say(errMessage(e), true); }
+      return;
+    }
+    const dir = parentPath(h.path);
+    if (dir) {
+      tabs.navigate("L", dir);
+      tabs.setSelection("L", [h.name]);
+    }
+  };
+
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") return set(false);
+    if (e.key === "ArrowDown") { e.preventDefault(); setAt((i) => Math.min(i + 1, shown.length - 1)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setAt((i) => Math.max(i - 1, 0)); }
+    else if (e.key === "Tab") { e.preventDefault(); setFilter((f) => FILTERS[(FILTERS.findIndex(([k]) => k === f) + (e.shiftKey ? FILTERS.length - 1 : 1)) % FILTERS.length][0]); }
+    else if (e.key === "Enter" && shown[at]) { e.preventDefault(); void go(shown[at], e.ctrlKey || e.metaKey || e.shiftKey); }
+  };
+
+  return (
+    <div className="scrim on" onMouseDown={(e) => e.target === e.currentTarget && set(false)}>
+      <div className="sp glass" role="dialog" aria-modal="true" aria-label="Search this computer" onKeyDown={onKey}>
+        <div className="sph">
+          <Icon name="search" size={18} />
+          <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search files, folders and programs" role="combobox" aria-expanded aria-controls="sp-list" aria-activedescendant={shown[at] ? `sp-${at}` : undefined} aria-label="Search" />
+          <div className="seg" role="radiogroup" aria-label="Result type">
+            {FILTERS.map(([k, label]) => <button key={k} role="radio" aria-checked={filter === k} className={filter === k ? "on" : ""} onClick={() => { setFilter(k); input.current?.focus(); }}>{label}</button>)}
+          </div>
+        </div>
+        <div className="spl" id="sp-list" role="listbox" aria-label="Results">
+          {shown.map((h, i) => (
+            <div key={h.path} id={`sp-${i}`} role="option" aria-selected={i === at} className={`spr ${i === at ? "on" : ""}`} onMouseMove={() => setAt(i)} onClick={() => void go(h, false)}>
+              <FileTypeIcon name={h.name} dir={h.is_dir} />
+              <span className="spn">{h.name}</span>
+              <span className="spp muted" title={h.path}>{parentPath(h.path) ?? h.path}</span>
+              <span className={`spk ${kindClass(h.name, h.is_dir)}`}>{KIND_LABEL[h.kind]}</span>
+            </div>
+          ))}
+          {q.trim() && !shown.length && <p className="muted spe">{status.running ? "Nothing yet. Still indexing." : "No matches."}</p>}
+          {!q.trim() && <p className="muted spe">Type to search every drive by name.</p>}
+        </div>
+        <div className="spf">
+          <span className="muted">{status.running ? `Indexing, ${status.indexed.toLocaleString()} items so far` : `${status.indexed.toLocaleString()} items indexed`}</span>
+          <span style={{ flex: 1 }} />
+          <button className="pglink" onClick={async () => { await call("search_start"); setStatus(await call("search_status")); }}>Rebuild index</button>
+          <span className="faint">Enter open · Ctrl+Enter show in folder · Tab type · Esc close</span>
+        </div>
+      </div>
+    </div>
+  );
+}

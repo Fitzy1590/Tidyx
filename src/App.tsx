@@ -14,6 +14,7 @@ import { Toolbar } from "./components/explorer/Toolbar";
 import { DialogHost, PropsModal, Toast } from "./components/Overlays";
 import { ExtractModal } from "./components/archive/ExtractModal";
 import { QuickLook } from "./components/preview/QuickLook";
+import { SearchPalette } from "./components/search/SearchPalette";
 import { SettingsModal } from "./components/Settings";
 import { WindowControls } from "./components/WindowControls";
 
@@ -49,6 +50,11 @@ export function App() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        useUI.getState().setPalette(!useUI.getState().palette);
+        return;
+      }
       if ((e.ctrlKey && e.key.toLowerCase() === "l") || e.key === "F4" || (e.altKey && e.key.toLowerCase() === "d")) {
         e.preventDefault();
         useUI.getState().editAddress();
@@ -138,6 +144,7 @@ export function App() {
         )}
       </footer>
       <QuickLook />
+      <SearchPalette />
       <ExtractModal />
       <PropsModal />
       <SettingsModal />

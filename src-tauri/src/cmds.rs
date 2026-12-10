@@ -174,6 +174,25 @@ pub async fn dir_size(state: State<'_, AppState>, group: String, path: String, e
         .map_err(|e| AppError::new("join", e.to_string()))
 }
 
+// ---------- search ----------
+
+/// Starts (or restarts) the background name index over every mounted drive.
+#[tauri::command]
+pub fn search_start(state: State<'_, AppState>) {
+    let roots = sysinfo::Disks::new_with_refreshed_list().iter().map(|d| d.mount_point().to_path_buf()).collect();
+    state.search.start(roots);
+}
+
+#[tauri::command]
+pub fn search_status(state: State<'_, AppState>) -> tidyx_core::search::Status {
+    state.search.status()
+}
+
+#[tauri::command]
+pub fn search_query(state: State<'_, AppState>, q: String, limit: usize) -> Vec<tidyx_core::search::Hit> {
+    state.search.query(&q, limit.min(200))
+}
+
 /// Opens the Windows Properties dialog. Returns false when unavailable (the UI then shows its own panel).
 #[tauri::command]
 pub fn show_properties(path: String) -> bool {

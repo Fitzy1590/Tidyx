@@ -115,6 +115,12 @@ let sizeEpoch = 0;
 export async function mockCall(cmd: string, a: Record<string, unknown>): Promise<unknown> {
   await wait(5);
   switch (cmd) {
+    case "search_start": return null;
+    case "search_status": return { indexed: MOCK_HITS.length, running: false };
+    case "search_query": {
+      const t = String(a.q).toLowerCase().split(/\s+/).filter(Boolean);
+      return t.length ? MOCK_HITS.filter((h) => t.every((w) => h.name.toLowerCase().includes(w))).slice(0, Number(a.limit)) : [];
+    }
     case "known_folders": return ["Desktop", "Downloads", "Documents", "Music", "Pictures", "Videos"].map((n) => ({ name: n, path: `C:\\Users\\fitz\\${n}` }));
     case "home_dir": return "C:\\Users\\fitz";
     case "volumes": return [
@@ -210,6 +216,18 @@ function mockTop() {
   for (const f of files) { const t = (totals[f.category] ??= { category: f.category, bytes: 0, count: 0 }); t.bytes += f.alloc; t.count++; }
   return { totals: Object.values(totals).sort((a, b) => b.bytes - a.bytes), files };
 }
+
+const MOCK_HITS: { name: string; path: string; is_dir: boolean; kind: "folder" | "program" | "file" }[] = [
+  { name: "Steam", path: "C:\\Program Files (x86)\\Steam", is_dir: true, kind: "folder" },
+  { name: "steam.exe", path: "C:\\Program Files (x86)\\Steam\\steam.exe", is_dir: false, kind: "program" },
+  { name: "Steam.lnk", path: "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Steam\\Steam.lnk", is_dir: false, kind: "program" },
+  { name: "steamapps", path: "D:\\Games\\Steam\\steamapps", is_dir: true, kind: "folder" },
+  { name: "invoice-2026-11.pdf", path: "C:\\Users\\fitz\\Downloads\\invoice-2026-11.pdf", is_dir: false, kind: "file" },
+  { name: "Invoices", path: "C:\\Users\\fitz\\Documents\\Invoices", is_dir: true, kind: "folder" },
+  { name: "platform-tools", path: "C:\\Users\\fitz\\Downloads\\platform-tools", is_dir: true, kind: "folder" },
+  { name: "meeting.mp4", path: "C:\\Users\\fitz\\Downloads\\meeting.mp4", is_dir: false, kind: "file" },
+  { name: "Discord.exe", path: "C:\\Users\\fitz\\AppData\\Local\\Discord\\app-1.0.9\\Discord.exe", is_dir: false, kind: "program" },
+];
 
 const MOCK_PROGRAMS = [
   ["Adobe Creative Cloud", "Adobe Inc.", 4.82, "2024-02-11"], ["Steam", "Valve Corporation", 2.1, "2023-08-30"], ["Visual Studio Build Tools 2022", "Microsoft", 9.4, "2024-01-17"],

@@ -50,7 +50,7 @@ export function kindOf(name: string, dir: boolean): string {
   return e ? `${e.toUpperCase()} file` : "File";
 }
 
-const EXE = ["exe", "msi", "bat", "cmd", "ps1", "apk", "dll"];
+const EXE = ["exe", "msi", "lnk", "bat", "cmd", "ps1", "apk", "dll"];
 const DOC = ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "rtf"];
 
 /** Colour group for the Type column; classes are `.k-*` in app.css. */

@@ -35,6 +35,7 @@ interface UI {
   props: string | null;
   refresh: number;
   settingsOpen: boolean;
+  palette: boolean;
   /** Incremented to ask the address bar to enter edit mode. */
   addrEdit: number;
   setView: (v: View) => void;
@@ -49,6 +50,7 @@ interface UI {
   setProps: (p: string | null) => void;
   bump: () => void;
   setSettingsOpen: (b: boolean) => void;
+  setPalette: (b: boolean) => void;
   editAddress: () => void;
 }
 
@@ -65,6 +67,7 @@ export const useUI = create<UI>((set, get) => ({
   props: null,
   refresh: 0,
   settingsOpen: false,
+  palette: false,
   addrEdit: 0,
   setView: (view) => set({ view }),
   setTheme: (theme) => set({ theme }),
@@ -82,5 +85,6 @@ export const useUI = create<UI>((set, get) => ({
   setProps: (props) => set({ props }),
   bump: () => set((s) => ({ refresh: s.refresh + 1 })),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+  setPalette: (palette) => set({ palette }),
   editAddress: () => set((s) => ({ view: "explorer", addrEdit: s.addrEdit + 1 })),
 }));

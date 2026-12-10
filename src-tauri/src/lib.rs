@@ -7,6 +7,7 @@ use tidyx_core::cleaner::ScanResult;
 use tidyx_core::diag::Diag;
 use tidyx_core::disk::Tree;
 use tidyx_core::remote::adb::AdbDevice;
+use tidyx_core::search::SearchIndex;
 use tidyx_core::uninstall::{Leftover, Program};
 
 pub struct AppState {
@@ -20,6 +21,7 @@ pub struct AppState {
     /// Last program list and last leftover scan. Deletes take ids from these, never paths from the UI.
     pub programs: Mutex<Vec<Program>>,
     pub leftovers: Mutex<HashMap<String, Leftover>>,
+    pub search: Arc<SearchIndex>,
     pub diag: Diag,
 }
 
@@ -34,6 +36,7 @@ pub fn run() {
             size_epochs: Default::default(),
             programs: Default::default(),
             leftovers: Default::default(),
+            search: Default::default(),
             diag: Diag::new(2000),
         })
         .invoke_handler(tauri::generate_handler![
@@ -46,6 +49,9 @@ pub fn run() {
             cmds::dir_size,
             cmds::dir_sizes_reset,
             cmds::known_folders,
+            cmds::search_start,
+            cmds::search_status,
+            cmds::search_query,
             cmds::open_path,
             cmds::show_properties,
             cmds::fs_rename,

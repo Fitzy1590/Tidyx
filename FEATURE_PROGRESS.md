@@ -67,6 +67,13 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 ## Look
 - [x] Geist everywhere (chrome, sizes, dates, paths, treemap labels) with tabular figures; code previews use the system monospace. Teal accent, neutral file icons (variant A of the design vote). Replaces Inter, Outfit and JetBrains Mono. Verified vs mock; not yet seen on Windows
 
+## Explorer upgrades
+- [x] Sidebar: Recents, Bookmarks (toolbar button, right-click removes), Storage, Places, Devices; sections fold and persist. Verified vs mock only
+- [x] Right-click Properties opens the Windows properties dialog (`SHObjectProperties`); falls back to the in-app panel. Type-checks for Windows, NEVER run. [UNCERTAIN] whether the dialog stays open without its own message loop; the Tauri main thread should keep it alive
+- [x] QuickLook PDF via pdf.js (first 30 pages, lazy chunk). Verified vs mock in Chromium; CSP now allows `asset:` in connect-src; NOT yet seen in WebView2
+- [x] Search this computer (Ctrl+K): background name index of every drive (skips symlinks, node_modules, .git, Recycle Bin), All/Folders/Programs/Files filter, Enter opens, Ctrl+Enter shows in folder. Core tested on Linux (5 tests). Walk-based, not MFT: first index of a big drive may take minutes and use RAM. Programs are .exe, .msi and .lnk files by name
+
+
 ## Phase 7 — Program uninstaller (Revo-style)
 - [x] Core (Linux-tested): Uninstall-key parser, leftover matcher with Safe/Moderate/Advanced depth, protected-name and registry-key allow lists, install-size fill, env roots
 - [x] UI: Programs view (search, sort, scan depth, optional restore point, Uninstall, Forced uninstall) and leftover review (likely items ticked, confirm, Recycle Bin, .reg backup). Verified vs mock only (14 Playwright checks)

@@ -6,6 +6,13 @@ export interface Entry {
   is_symlink: boolean;
   modified: number | null;
 }
+export interface SearchHit {
+  name: string;
+  path: string;
+  is_dir: boolean;
+  kind: "folder" | "program" | "file";
+}
+
 export interface Place {
   name: string;
   path: string;

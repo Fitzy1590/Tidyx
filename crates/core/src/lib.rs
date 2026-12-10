@@ -8,3 +8,4 @@ pub mod diag;
 pub mod remote;
 pub mod uninstall;
 pub mod elevated;
+pub mod search;
