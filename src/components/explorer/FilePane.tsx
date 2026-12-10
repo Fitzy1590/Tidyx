@@ -310,7 +310,7 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
           <div className="empty">
             <Icon name="alert" />
             <p>Can’t open this folder</p>
-            <span className="mono faint">{error}</span>
+            <span className="muted">{/denied/i.test(error) ? "Windows keeps this folder private. TidyX is not running with administrator rights." : error}</span>
             {parent && <button className="btn" onClick={() => st().navigate(pane, parent)}>Go up</button>}
           </div>
         ) : !loading && rows.length === 0 ? (

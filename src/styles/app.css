@@ -333,3 +333,5 @@ input{caret-color:var(--accent)}
 .spe{padding:24px 12px;text-align:center}
 .spf{display:flex;align-items:center;gap:12px;padding:0 16px;height:40px;border-top:1px solid var(--line);font-size:12px}
 .spk.k-dir{color:var(--teal)}.spk.k-exe{color:#F87171}.spk.k-arc{color:var(--amber)}.spk.k-vid{color:#FB923C}.spk.k-aud{color:#F472B6}.spk.k-img{color:var(--emerald)}.spk.k-doc{color:#94A3B8}.spk.k-code{color:#7DD3FC}.spk.k-tor{color:#C4B5FD}
+
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:240px;padding:24px;text-align:center;color:var(--t2)}.empty p{color:var(--t1);font-size:15px;margin:0}.empty span{max-width:36ch}
