@@ -133,6 +133,13 @@ export async function mockCall(cmd: string, a: Record<string, unknown>): Promise
     case "dir_sizes_reset": return ++sizeEpoch;
     case "dir_size": { await wait(120); const s = String(a.path); let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (h % 900) * 2 ** 20; }
     case "open_path": return null;
+    case "fs_create": {
+      const n = find(String(a.dir));
+      if (!n || !n.dir) throw { code: "io", message: "cannot open folder" };
+      if (n.kids[String(a.name)]) throw { code: "exists", message: "an item with that name already exists" };
+      n.kids[String(a.name)] = a.isDir ? d() : f(0);
+      return `${a.dir}\\${a.name}`;
+    }
     case "fs_rename": return String(a.path).replace(/[^\\]+$/, String(a.newName));
     case "fs_trash": case "fs_delete": case "shred_files": return null;
     case "show_properties": return false;

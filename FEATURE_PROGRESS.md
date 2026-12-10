@@ -76,6 +76,8 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 
 - [x] Responsiveness: file listing, volumes, copy/move/rename/trash/delete, properties, archive, rename and shred commands run on a worker thread (plain `fn` commands run on the UI thread and froze the window while the index walked a busy disk). Index walk runs in Windows background mode. Cause of the reported freeze is [PLAUSIBLE], not confirmed
 
+- [x] New folder / New text document: right-click empty space or Ctrl+Shift+N, name prompt with a free default ("New folder (2)"), new item selected, Undo sends it to the Recycle Bin. Never overwrites. Core tested; UI verified vs mock only
+
 ## Phase 7 — Program uninstaller (Revo-style)
 - [x] Core (Linux-tested): Uninstall-key parser, leftover matcher with Safe/Moderate/Advanced depth, protected-name and registry-key allow lists, install-size fill, env roots
 - [x] UI: Programs view (search, sort, scan depth, optional restore point, Uninstall, Forced uninstall) and leftover review (likely items ticked, confirm, Recycle Bin, .reg backup). Verified vs mock only (14 Playwright checks)

@@ -55,6 +55,7 @@ pub fn run() {
             cmds::open_path,
             cmds::show_properties,
             cmds::fs_rename,
+            cmds::fs_create,
             cmds::fs_trash,
             cmds::fs_delete,
             cmds::fs_properties,

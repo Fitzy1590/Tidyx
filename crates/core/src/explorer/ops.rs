@@ -104,6 +104,24 @@ pub fn rename(path: &Path, new_name: &str) -> Result<PathBuf> {
     Ok(dst)
 }
 
+/// Creates an empty folder or file `name` inside `dir`. Never overwrites: an existing name is an error.
+pub fn create(dir: &Path, name: &str, is_dir: bool) -> Result<PathBuf> {
+    let name = name.trim();
+    if name.is_empty() || name.contains(['/', '\\']) || name == "." || name == ".." {
+        return Err(AppError::new("bad_name", "invalid name").at(dir));
+    }
+    let dst = dir.join(name);
+    if dst.symlink_metadata().is_ok() {
+        return Err(AppError::new("exists", "an item with that name already exists").at(&dst));
+    }
+    if is_dir {
+        fs::create_dir(&dst)?;
+    } else {
+        fs::OpenOptions::new().write(true).create_new(true).open(&dst)?;
+    }
+    Ok(dst)
+}
+
 /// Permanent delete. Symlinks are unlinked, never followed.
 pub fn delete_permanent(path: &Path) -> Result<()> {
     let m = fs::symlink_metadata(path)?;
@@ -191,6 +209,19 @@ mod tests {
         fs::write(d.path().join("a/sub/f2.txt"), "three").unwrap();
         fs::create_dir(d.path().join("dest")).unwrap();
         d
+    }
+
+    #[test]
+    fn create_makes_folder_and_file_and_refuses_overwrite() {
+        let d = tempfile::tempdir().unwrap();
+        let f = create(d.path(), "New folder", true).unwrap();
+        assert!(f.is_dir());
+        let t = create(d.path(), " notes.txt ", false).unwrap();
+        assert_eq!(t.file_name().unwrap(), "notes.txt");
+        assert!(t.is_file());
+        assert_eq!(create(d.path(), "New folder", true).unwrap_err().code, "exists");
+        assert_eq!(create(d.path(), "a/b", true).unwrap_err().code, "bad_name");
+        assert_eq!(create(d.path(), "  ", false).unwrap_err().code, "bad_name");
     }
 
     #[test]

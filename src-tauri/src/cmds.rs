@@ -166,6 +166,16 @@ pub async fn fs_rename(app: AppHandle, path: String, new_name: String) -> Result
 }
 
 #[tauri::command]
+pub async fn fs_create(app: AppHandle, dir: String, name: String, is_dir: bool) -> Result<String> {
+    blocking(move || {
+        let r = explorer::create(Path::new(&dir), &name, is_dir);
+        log_op(&app, "create", &[Path::new(&dir).join(&name)], r.is_ok());
+        r.map(|p| p.to_string_lossy().into_owned())
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn fs_trash(app: AppHandle, items: Vec<String>) -> Result<()> {
     blocking(move || {
         let ps = paths(&items);

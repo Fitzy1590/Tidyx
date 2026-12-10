@@ -10,6 +10,7 @@ import { useSettings } from "../../lib/settings";
 import type { Entry } from "../../lib/types";
 import { FileTypeIcon, Icon, isArchive, kindClass, kindOf } from "../Icon";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
+import { uniqueName } from "../../lib/explorer/names";
 import { usePlaces } from "../../lib/explorer/places";
 
 export const DRAG_MIME = "application/x-tidyx";
@@ -184,6 +185,21 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
     }
   };
 
+  /** Asks for a name, creates the folder or empty file in this folder, and selects it. Undo sends it to the Recycle Bin. */
+  const createNew = async (isDir: boolean) => {
+    if (remote) return;
+    const initial = uniqueName(isDir ? "New folder" : "New text document.txt", rows.map((r) => r.name));
+    const n = (await ui.getState().prompt({ title: isDir ? "New folder" : "New text document", initial, ok: "Create" }))?.trim();
+    if (!n) return;
+    await run(
+      call<string>("fs_create", { dir: path, name: n, is_dir: isDir }).then((np) => {
+        pushUndo({ label: `Create “${n}”`, run: () => call("fs_trash", { items: [np] }) });
+        setSel([n]);
+        return `Created “${n}”`;
+      }),
+    );
+  };
+
   const other = (): string | null => (dual ? paneTab(st(), pane === "L" ? "R" : "L").path : null);
   const toOther = async (move: boolean) => {
     const dst = other();
@@ -217,6 +233,7 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
     else if (e.key === " " && sel[0]) (e.preventDefault(), ui.getState().setQuicklook(!ui.getState().quicklook));
     else if (e.key === "Delete") void trash(e.shiftKey);
     else if (e.key === "F2") void rename();
+    else if (mod && e.shiftKey && e.key.toLowerCase() === "n") (e.preventDefault(), void createNew(true));
     else if (e.key === "F5") void toOther(false);
     else if (e.key === "F6") void toOther(true);
     else if (mod && e.key.toLowerCase() === "a") (e.preventDefault(), setSel(rows.map((r) => r.name)));
@@ -242,7 +259,18 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
     const arch = one && isArchive(one.name) && !remote;
     const base = joinPath(path, one?.name ?? "");
     const x = (mode: string) => run(call("archive_extract", { path: base, base: path, mode, password: null }).then((r) => `Extracted to ${(r as { dest: string }).dest}`));
-    const m: MenuItem[] = [{ label: one?.is_dir ? "Open" : "Quick look", icon: "eye", kb: one?.is_dir ? "Enter" : "Space", run: () => { if (one) open(one); } }];
+    if (!sel.length)
+      return [
+        ...(remote ? [] : [
+          { label: "New folder", icon: "folder", kb: "Ctrl+Shift+N", run: () => createNew(true) } as MenuItem,
+          { label: "New text document", icon: "text", run: () => createNew(false) } as MenuItem,
+          { sep: true } as MenuItem,
+          { label: "Paste", icon: "paste", kb: "Ctrl+V", disabled: !ui.getState().clip, run: () => doPaste(path) } as MenuItem,
+          { label: "Properties", icon: "info", run: async () => { if (!(await call<boolean>("show_properties", { path }).catch(() => false))) ui.getState().setProps(path); } } as MenuItem,
+        ]),
+      ];
+    const m: MenuItem[] = [];
+    m.push({ label: one?.is_dir ? "Open" : "Quick look", icon: "eye", kb: one?.is_dir ? "Enter" : "Space", run: () => { if (one) open(one); } });
     if (one?.is_dir && !remote) {
       const pinned = usePlaces.getState().bookmarks.includes(base);
       m.push({ label: pinned ? "Remove from bookmarks" : "Pin to bookmarks", icon: "bookmark", run: () => usePlaces.getState().bookmark(base) });
@@ -364,7 +392,7 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
           </div>
         )}
       </div>
-      {menu && <ContextMenu x={menu.x} y={menu.y} items={sel.length || true ? menuItems() : []} onClose={() => setMenu(null)} />}
+      {menu && menuItems().length > 0 && <ContextMenu x={menu.x} y={menu.y} items={menuItems()} onClose={() => setMenu(null)} />}
     </div>
   );
 }
