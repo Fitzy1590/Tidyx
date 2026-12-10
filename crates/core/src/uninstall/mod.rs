@@ -62,6 +62,11 @@ pub fn fill_sizes(progs: &mut [Program]) {
     });
 }
 
+/// True when `reg.exe` refused for lack of rights. The caller can then offer the elevated step.
+pub fn is_access_denied(stderr: &str, stdout: &str) -> bool {
+    stderr.to_lowercase().contains("denied") || stdout.to_lowercase().contains("denied")
+}
+
 /// Message for a failed `reg.exe` call. It writes errors to stderr, not stdout.
 pub fn reg_error_message(stderr: &str, stdout: &str) -> String {
     let text = [stderr, stdout].iter().map(|t| t.trim()).find(|t| !t.is_empty()).unwrap_or("reg.exe failed without a message");
@@ -105,7 +110,7 @@ pub fn registry_key_deletable(key: &str) -> bool {
 }
 
 #[cfg(windows)]
-pub use win::{create_restore_point, delete_registry_key, key_exists, list_programs, registry_listing, run_uninstall};
+pub use win::{create_restore_point, launch_elevated, delete_registry_key, key_exists, list_programs, registry_listing, run_uninstall};
 
 #[cfg(not(windows))]
 mod stub {
@@ -132,6 +137,9 @@ mod stub {
         no()
     }
     pub fn delete_registry_key(_: &str, _: &Path) -> Result<()> {
+        no()
+    }
+    pub fn launch_elevated(_: &Path, _: &str) -> Result<i32> {
         no()
     }
 }
@@ -175,6 +183,13 @@ mod tests {
         let mut v = vec![mk(0), mk(7)];
         fill_sizes(&mut v);
         assert_eq!((v[0].size, v[1].size), (300, 7));
+    }
+
+    #[test]
+    fn detects_access_denied_on_either_stream() {
+        assert!(is_access_denied("ERROR: Access is denied.", ""));
+        assert!(is_access_denied("", "Access is denied"));
+        assert!(!is_access_denied("ERROR: The system was unable to find the specified registry key", ""));
     }
 
     #[test]

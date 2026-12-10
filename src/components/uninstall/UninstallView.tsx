@@ -71,8 +71,26 @@ export default function UninstallView() {
     if (!(await useUI.getState().confirm({ title: `Delete ${ids.length} leftover${ids.length === 1 ? "" : "s"}?`, body: `Files and folders go to the Recycle Bin.${keys ? ` ${keys} registry key${keys === 1 ? " is" : "s are"} saved to a .reg backup first.` : ""}`, ok: "Delete", danger: true }))) return;
     setBusy("Deleting…");
     try {
-      const r = await call<LeftoverReport>("leftovers_delete", { ids });
-      say(r.failed.length ? `Deleted ${r.deleted.length}, ${r.failed.length} failed: ${r.failed[0][1]}` : `Deleted ${r.deleted.length} leftover${r.deleted.length === 1 ? "" : "s"}`, r.failed.length > 0);
+      let r = await call<LeftoverReport>("leftovers_delete", { ids });
+      if (r.needs_admin.length) {
+        const n = r.needs_admin.length;
+        const go = await useUI.getState().confirm({
+          title: `${n} registry key${n === 1 ? " needs" : "s need"} administrator rights`,
+          body: "Windows will ask for permission. Only those registry keys are deleted in that step, and each is saved to a .reg backup first. If you decline, they stay where they are.",
+          ok: "Continue",
+        });
+        if (go) {
+          setBusy("Waiting for administrator approval…");
+          try {
+            const e = await call<LeftoverReport>("leftovers_delete_elevated", { ids: r.needs_admin });
+            r = { deleted: [...r.deleted, ...e.deleted], failed: [...r.failed, ...e.failed], needs_admin: [] };
+          } catch (err) {
+            say(errMessage(err), true);
+          }
+        }
+      }
+      const left = r.needs_admin.length;
+      say(r.failed.length ? `Deleted ${r.deleted.length}, ${r.failed.length} failed: ${r.failed[0][1]}` : left ? `Deleted ${r.deleted.length}, ${left} still need administrator rights` : `Deleted ${r.deleted.length} leftover${r.deleted.length === 1 ? "" : "s"}`, r.failed.length > 0);
       setReview((cur) => (cur ? { ...cur, items: cur.items.filter((l) => !r.deleted.includes(l.id)) } : cur));
       setOn((s) => new Set([...s].filter((i) => !r.deleted.includes(i))));
     } catch (e) {

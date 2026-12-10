@@ -15,7 +15,7 @@
 |  src/components/<subsystem>  views                        |
 +----------------------------------------------------------+
 
-Windows only: tidyx-elevated.exe (Rust, Administrator, on demand)
+Windows only: elevated step (Rust, Administrator, on demand). Today it is `tidyx.exe --elevated-job <file>`, relaunched through the Windows prompt: no window, fixed command set (`delete_registry_key`), allow-list checked again, jobs expire after 5 minutes. The MFT reader may later get its own `tidyx-elevated.exe`
   - MFT scan, Windows Update cache clean
   - talks to main process over a named pipe with a per-launch random token
 Android only: Kotlin plugin (plugins/tidyx-android)

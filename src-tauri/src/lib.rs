@@ -58,6 +58,7 @@ pub fn run() {
             cmds::program_uninstall,
             cmds::leftovers_scan,
             cmds::leftovers_delete,
+            cmds::leftovers_delete_elevated,
             cmds::archive_list,
             cmds::archive_extract,
             cmds::recent_dests,

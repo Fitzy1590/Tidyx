@@ -153,4 +153,6 @@ export interface Leftover {
 export interface LeftoverReport {
   deleted: string[];
   failed: [string, string][];
+  /** Registry keys refused for lack of rights; the elevated step can delete them. */
+  needs_admin: string[];
 }

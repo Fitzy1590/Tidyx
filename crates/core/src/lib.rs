@@ -7,3 +7,4 @@ pub mod tools;
 pub mod diag;
 pub mod remote;
 pub mod uninstall;
+pub mod elevated;

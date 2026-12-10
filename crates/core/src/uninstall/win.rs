@@ -1,4 +1,4 @@
-use super::{norm, parse_program, reg_error_message, registry_key_deletable, Program, RegListing};
+use super::{is_access_denied, norm, parse_program, reg_error_message, registry_key_deletable, Program, RegListing};
 use crate::error::{AppError, Result};
 use std::collections::HashMap;
 use std::os::windows::process::CommandExt;
@@ -114,9 +114,42 @@ pub fn delete_registry_key(key: &str, backup_dir: &Path) -> Result<()> {
         if o.status.success() {
             Ok(())
         } else {
-            Err(AppError::new("registry", reg_error_message(&String::from_utf8_lossy(&o.stderr), &String::from_utf8_lossy(&o.stdout))))
+            let (err, out) = (String::from_utf8_lossy(&o.stderr), String::from_utf8_lossy(&o.stdout));
+            Err(AppError::new(if is_access_denied(&err, &out) { "elevation" } else { "registry" }, reg_error_message(&err, &out)))
         }
     };
     run(&["export", key, &file.to_string_lossy(), "/y"])?;
     run(&["delete", key, "/f"])
+}
+
+/// Starts `exe args` with the Windows administrator prompt and waits for it. Returns its exit code.
+/// Declining the prompt is an `cancelled` error. The window stays hidden.
+pub fn launch_elevated(exe: &Path, args: &str) -> Result<i32> {
+    use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_CANCELLED};
+    use windows_sys::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject, INFINITE};
+    use windows_sys::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
+    let wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() };
+    let (verb, file, params) = (wide("runas"), wide(&exe.to_string_lossy()), wide(args));
+    // SAFETY: all-zero is a valid SHELLEXECUTEINFOW; the wide strings outlive the call.
+    let mut info: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
+    info.cbSize = std::mem::size_of::<SHELLEXECUTEINFOW>() as u32;
+    info.fMask = SEE_MASK_NOCLOSEPROCESS;
+    info.lpVerb = verb.as_ptr();
+    info.lpFile = file.as_ptr();
+    info.lpParameters = params.as_ptr();
+    info.nShow = 0; // SW_HIDE
+    // SAFETY: `info` is fully initialised above.
+    if unsafe { ShellExecuteExW(&mut info) } == 0 {
+        // SAFETY: plain thread-local error read.
+        let code = unsafe { GetLastError() };
+        return Err(if code == ERROR_CANCELLED { AppError::new("cancelled", "The administrator prompt was cancelled.") } else { AppError::new("io", format!("could not start the elevated step (error {code})")) });
+    }
+    let mut exit = 0u32;
+    // SAFETY: hProcess is valid because SEE_MASK_NOCLOSEPROCESS was set and the call succeeded.
+    unsafe {
+        WaitForSingleObject(info.hProcess, INFINITE);
+        GetExitCodeProcess(info.hProcess, &mut exit);
+        CloseHandle(info.hProcess);
+    }
+    Ok(exit as i32)
 }

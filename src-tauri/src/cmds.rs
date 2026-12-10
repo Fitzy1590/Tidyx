@@ -279,13 +279,15 @@ pub async fn leftovers_scan(state: State<'_, AppState>, id: String, mode: ScanMo
 pub struct LeftoverReport {
     deleted: Vec<String>,
     failed: Vec<(String, String)>,
+    /// Registry keys that were refused for lack of rights. The UI may offer `leftovers_delete_elevated`.
+    needs_admin: Vec<String>,
 }
 
 /// Files and folders go to the Recycle Bin. Registry keys are exported to a `.reg` backup first.
 #[tauri::command]
 pub fn leftovers_delete(app: AppHandle, state: State<'_, AppState>, ids: Vec<String>) -> Result<LeftoverReport> {
     let backup = app.path().app_local_data_dir().map_err(|e| AppError::new("path", e.to_string()))?.join("registry-backups");
-    let mut rep = LeftoverReport { deleted: vec![], failed: vec![] };
+    let mut rep = LeftoverReport { deleted: vec![], failed: vec![], needs_admin: vec![] };
     for id in ids {
         let Some(l) = state.leftovers.lock().unwrap().get(&id).cloned() else {
             rep.failed.push((id, "not in the last scan".into()));
@@ -301,8 +303,48 @@ pub fn leftovers_delete(app: AppHandle, state: State<'_, AppState>, ids: Vec<Str
                 state.leftovers.lock().unwrap().remove(&id);
                 rep.deleted.push(id);
             }
+            Err(e) if e.code == "elevation" && l.kind == Kind::Registry => rep.needs_admin.push(id),
             Err(e) => rep.failed.push((id, e.message)),
         }
+    }
+    Ok(rep)
+}
+
+/// Deletes registry leftovers through the elevated step: this exe relaunched with a Windows prompt.
+/// Only keys from the last scan are sent, and the elevated side checks them against the allow list again.
+#[tauri::command]
+pub async fn leftovers_delete_elevated(app: AppHandle, state: State<'_, AppState>, ids: Vec<String>) -> Result<LeftoverReport> {
+    use tidyx_core::elevated::{now_secs, Job, JobResult, Op};
+    let picked: Vec<Leftover> = {
+        let g = state.leftovers.lock().unwrap();
+        ids.iter().filter_map(|i| g.get(i)).filter(|l| l.kind == Kind::Registry).cloned().collect()
+    };
+    if picked.is_empty() {
+        return Err(AppError::new("nothing", "no registry keys from the last scan to delete"));
+    }
+    let dir = app.path().app_local_data_dir().map_err(|e| AppError::new("path", e.to_string()))?.join("jobs");
+    std::fs::create_dir_all(&dir)?;
+    let job_path = dir.join(format!("job-{}.json", now_secs()));
+    let job = Job { created: now_secs(), ops: picked.iter().map(|l| Op::DeleteRegistryKey { key: l.path.clone() }).collect() };
+    std::fs::write(&job_path, serde_json::to_string(&job).map_err(|e| AppError::new("json", e.to_string()))?)?;
+    let exe = std::env::current_exe()?;
+    let jp = job_path.clone();
+    tauri::async_runtime::spawn_blocking(move || uninstall::launch_elevated(&exe, &format!("--elevated-job \"{}\"", jp.display())))
+        .await
+        .map_err(|e| AppError::new("join", e.to_string()))??;
+    let result_path = job_path.with_extension("result.json");
+    let res: JobResult = std::fs::read_to_string(&result_path).ok().and_then(|t| serde_json::from_str(&t).ok()).ok_or_else(|| AppError::new("no_result", "the elevated step did not report back"))?;
+    let _ = std::fs::remove_file(&result_path);
+    let mut rep = LeftoverReport { deleted: vec![], failed: vec![], needs_admin: vec![] };
+    for l in picked {
+        if res.deleted.contains(&l.path) {
+            state.leftovers.lock().unwrap().remove(&l.id);
+            rep.deleted.push(l.id.clone());
+        } else {
+            let why = res.failed.iter().find(|(k, _)| *k == l.path || k == "job").map_or("not deleted".to_owned(), |(_, m)| m.clone());
+            rep.failed.push((l.id.clone(), why));
+        }
+        log_op(&app, "leftover-elevated", &[PathBuf::from(&l.path)], res.deleted.contains(&l.path));
     }
     Ok(rep)
 }
