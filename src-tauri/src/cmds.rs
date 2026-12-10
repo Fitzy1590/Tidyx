@@ -178,9 +178,31 @@ pub async fn dir_size(state: State<'_, AppState>, group: String, path: String, e
 
 /// Starts (or restarts) the background name index over every mounted drive.
 #[tauri::command]
-pub fn search_start(state: State<'_, AppState>) {
-    let roots = sysinfo::Disks::new_with_refreshed_list().iter().map(|d| d.mount_point().to_path_buf()).collect();
-    state.search.start(roots);
+pub async fn search_start(state: State<'_, AppState>) -> Result<()> {
+    let search = state.search.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        // Where programs live come first, so they are searchable within seconds; whole drives follow.
+        let mut roots: Vec<std::path::PathBuf> = Vec::new();
+        for var in ["ProgramData", "APPDATA"] {
+            if let Ok(v) = std::env::var(var) {
+                roots.push(Path::new(&v).join("Microsoft/Windows/Start Menu"));
+            }
+        }
+        for var in ["ProgramFiles", "ProgramFiles(x86)"] {
+            if let Ok(v) = std::env::var(var) {
+                roots.push(v.into());
+            }
+        }
+        if let Ok(v) = std::env::var("LOCALAPPDATA") {
+            roots.push(Path::new(&v).join("Programs"));
+        }
+        roots.push(home_dir().into());
+        roots.retain(|p| p.is_dir());
+        roots.extend(sysinfo::Disks::new_with_refreshed_list().iter().map(|d| d.mount_point().to_path_buf()));
+        search.start(roots);
+    })
+    .await
+    .map_err(|e| AppError::new("join", e.to_string()))
 }
 
 #[tauri::command]
@@ -189,8 +211,9 @@ pub fn search_status(state: State<'_, AppState>) -> tidyx_core::search::Status {
 }
 
 #[tauri::command]
-pub fn search_query(state: State<'_, AppState>, q: String, limit: usize) -> Vec<tidyx_core::search::Hit> {
-    state.search.query(&q, limit.min(200))
+pub async fn search_query(state: State<'_, AppState>, q: String, limit: usize) -> Result<Vec<tidyx_core::search::Hit>> {
+    let search = state.search.clone();
+    tauri::async_runtime::spawn_blocking(move || search.query(&q, limit.min(200))).await.map_err(|e| AppError::new("join", e.to_string()))
 }
 
 /// Opens the Windows Properties dialog. Returns false when unavailable (the UI then shows its own panel).

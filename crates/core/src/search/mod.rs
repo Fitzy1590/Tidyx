@@ -1,12 +1,13 @@
 //! Whole-computer name search. A background walk fills an in-memory index; queries scan it.
 //! Never follows symlinks or junctions. Names only: no file contents are read.
 use serde::Serialize;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// Folders skipped entirely: noise or unreadable, and they would dominate the index.
-const SKIP_DIRS: &[&str] = &["$recycle.bin", "system volume information", "node_modules", ".git", "$windows.~bt", "windowsapps"];
+const SKIP_DIRS: &[&str] = &["$recycle.bin", "system volume information", "node_modules", ".git", "$windows.~bt", "windowsapps", "winsxs", "$patchcache$"];
 
 struct Item {
     name: Box<str>,
@@ -44,6 +45,11 @@ pub struct SearchIndex {
     running: AtomicBool,
     /// Bumped to stop an older walk when a rebuild starts.
     epoch: AtomicU64,
+}
+
+/// Path identity for the already-walked set. Windows paths compare without case.
+fn key(p: &Path) -> String {
+    p.to_string_lossy().trim_end_matches(['\\', '/']).to_lowercase()
 }
 
 fn kind_of(name: &str, dir: bool) -> &'static str {
@@ -84,8 +90,11 @@ impl SearchIndex {
         }
         me.running.store(true, Ordering::Relaxed);
         std::thread::spawn(move || {
+            // Roots are walked in order. Folders that an earlier root already covered are skipped later.
+            let mut done: HashSet<String> = HashSet::new();
             for r in roots {
-                me.walk(&r, epoch);
+                me.walk(&r, epoch, &done);
+                done.insert(key(&r));
             }
             if me.epoch.load(Ordering::SeqCst) == epoch {
                 me.running.store(false, Ordering::Relaxed);
@@ -98,12 +107,14 @@ impl SearchIndex {
         let epoch = self.epoch.fetch_add(1, Ordering::SeqCst) + 1;
         *self.data.lock().unwrap() = Data::default();
         self.count.store(0, Ordering::Relaxed);
+        let mut done: HashSet<String> = HashSet::new();
         for r in roots {
-            self.walk(r, epoch);
+            self.walk(r, epoch, &done);
+            done.insert(key(r));
         }
     }
 
-    fn walk(&self, root: &Path, epoch: u64) {
+    fn walk(&self, root: &Path, epoch: u64, done: &HashSet<String>) {
         let mut todo: Vec<(PathBuf, u32)> = Vec::new();
         {
             let mut d = self.data.lock().unwrap();
@@ -132,6 +143,9 @@ impl SearchIndex {
             for (name, is_dir) in batch {
                 if is_dir {
                     let p = dir.join(&name);
+                    if done.contains(&key(&p)) {
+                        continue;
+                    }
                     d.dirs.push(p.to_string_lossy().into());
                     todo.push((p, (d.dirs.len() - 1) as u32));
                 }
@@ -236,6 +250,16 @@ mod tests {
         let h = idx(t.path()).query("needle", 10);
         assert_eq!(h.len(), 1);
         assert!(h[0].path.contains("real"));
+    }
+
+    #[test]
+    fn a_folder_covered_by_an_earlier_root_is_not_indexed_twice() {
+        let t = tempfile::tempdir().unwrap();
+        fs::create_dir(t.path().join("apps")).unwrap();
+        fs::write(t.path().join("apps/tool.exe"), b"").unwrap();
+        let i = Arc::new(SearchIndex::default());
+        i.build(&[t.path().join("apps"), t.path().to_path_buf()]);
+        assert_eq!(i.query("tool", 10).len(), 1);
     }
 
     #[test]
