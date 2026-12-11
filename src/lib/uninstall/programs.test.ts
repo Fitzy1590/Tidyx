@@ -58,9 +58,9 @@ describe("defaultTicks", () => {
   const L = (path: string, confidence: Leftover["confidence"]): Leftover => ({ id: path, kind: "file", path, size: 1, confidence });
   const g = (items: Leftover[]): ProgramLeftovers => ({ program: "HKLM\\X", name: "X", items });
   it("ticks likely items after a clean uninstall", () => expect([...defaultTicks(g([L("a", "likely"), L("b", "check")]), { forced: false, exitCode: 0 }).ticked]).toEqual(["a"]));
-  it("ticks nothing when the uninstaller failed or was cancelled", () => {
-    const r = defaultTicks(g([L("a", "likely")]), { forced: false, exitCode: 1 });
-    expect([r.ticked.size, r.warning]).toEqual([0, expect.stringContaining("code 1")]);
+  it("ticks likely items even when the uninstaller exited with an error", () => {
+    const r = defaultTicks(g([L("a", "likely"), L("b", "check")]), { forced: false, exitCode: 1 });
+    expect([...r.ticked]).toEqual(["a"]);
   });
   it("ticks nothing when the program's own key is still present", () => {
     const r = defaultTicks(g([L("HKLM\\X", "likely"), L("a", "likely")]), { forced: false, exitCode: 0 });

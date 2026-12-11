@@ -171,7 +171,7 @@ export default function UninstallView() {
   if (review) {
     const { groups } = review;
     const multi = groups.length > 1;
-    const likely = new Set(items.filter((l) => l.confidence === "likely" && !review.warnings[groups.find((g) => g.items.includes(l))!.program]).map((l) => l.id));
+    const likely = new Set(items.filter((l) => l.confidence === "likely").map((l) => l.id));
     return (
       <div className="view on">
         <div className="vhead">

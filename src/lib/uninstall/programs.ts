@@ -58,7 +58,6 @@ export function tickAll(rows: Program[], set: Set<string>, on: boolean): Set<str
  */
 export function defaultTicks(g: ProgramLeftovers, o: { forced: boolean; exitCode: number | null }): { ticked: Set<string>; warning: string | null } {
   if (!o.forced) {
-    if (o.exitCode !== 0) return { ticked: new Set(), warning: `The uninstaller exited with code ${o.exitCode}. Nothing is ticked.` };
     if (g.items.some((l) => l.path === g.program)) return { ticked: new Set(), warning: "Still listed as installed, its uninstaller may still be running. Nothing is ticked." };
   }
   return { ticked: likelyIds(g.items), warning: null };
