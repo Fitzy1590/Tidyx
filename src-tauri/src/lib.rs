@@ -75,6 +75,7 @@ pub fn run() {
             cmds::cleaner_targets,
             cmds::cleaner_scan,
             cmds::cleaner_clean,
+            cmds::cleaner_clean_elevated,
             cmds::rename_plan,
             cmds::rename_apply,
             cmds::find_dupes,

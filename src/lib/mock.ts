@@ -167,6 +167,7 @@ export async function mockCall(cmd: string, a: Record<string, unknown>): Promise
     case "recent_dests": return ["C:\\Users\\fitz\\Downloads", "D:\\Media\\Movies", "D:\\Backups\\2026"];
     case "cleaner_targets": return cleaner.map(({ bytes: _b, files: _f, ...t }) => t);
     case "cleaner_scan": return cleaner.filter((c) => (a.ids as string[]).includes(c.id)).map((c) => [c.id, "blocked" in c ? 0 : c.bytes, c.files, "blocked" in c ? c.blocked : null]);
+    case "cleaner_clean_elevated": await wait(200); return { deleted: 9031, bytes: 3.2e9, skipped: 0 };
     case "cleaner_clean": return { deleted: 12000, bytes: 4.6e9, skipped: 3 };
     case "rename_plan": {
       const files = a.files as string[];

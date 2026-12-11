@@ -603,6 +603,30 @@ pub fn cleaner_clean(app: AppHandle, state: State<'_, AppState>, ids: Vec<String
     Ok(total)
 }
 
+/// Empties the Windows Update download folder through the elevated step (Windows asks for permission).
+/// The elevated side takes the folder from `SystemRoot`; nothing here chooses a path for it.
+#[tauri::command]
+pub async fn cleaner_clean_elevated(app: AppHandle, state: State<'_, AppState>) -> Result<cleaner::CleanReport> {
+    use tidyx_core::elevated::{now_secs, Job, JobResult, Op};
+    let dir = app.path().app_local_data_dir().map_err(|e| AppError::new("path", e.to_string()))?.join("jobs");
+    std::fs::create_dir_all(&dir)?;
+    let job_path = dir.join(format!("job-{}.json", now_secs()));
+    let job = Job { created: now_secs(), ops: vec![Op::CleanWindowsUpdate] };
+    std::fs::write(&job_path, serde_json::to_string(&job).map_err(|e| AppError::new("json", e.to_string()))?)?;
+    let exe = std::env::current_exe()?;
+    let jp = job_path.clone();
+    tauri::async_runtime::spawn_blocking(move || uninstall::launch_elevated(&exe, &format!("--elevated-job \"{}\"", jp.display())))
+        .await
+        .map_err(|e| AppError::new("join", e.to_string()))??;
+    let result_path = job_path.with_extension("result.json");
+    let res: JobResult = std::fs::read_to_string(&result_path).ok().and_then(|t| serde_json::from_str(&t).ok()).ok_or_else(|| AppError::new("no_result", "the elevated step did not report back"))?;
+    let _ = std::fs::remove_file(&result_path);
+    state.clean_scans.lock().unwrap().remove("win.update");
+    let ok = res.cleaned.is_some();
+    log_op(&app, "clean-elevated", &[env().windir.unwrap_or_default().join("SoftwareDistribution/Download")], ok);
+    res.cleaned.ok_or_else(|| AppError::new("clean_failed", res.failed.first().map_or("nothing was cleaned".to_owned(), |f| f.1.clone())))
+}
+
 // ---------- tools ----------
 
 #[tauri::command]

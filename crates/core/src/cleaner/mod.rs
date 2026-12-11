@@ -2,4 +2,4 @@
 mod registry;
 mod run;
 pub use registry::{registry, Env, Platform, Risk, Root, Target};
-pub use run::{clean, scan, CleanReport, ScanResult};
+pub use run::{clean, clean_windows_update, scan, CleanReport, ScanResult};

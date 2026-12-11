@@ -91,3 +91,8 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - Start Menu shortcuts rank first as "Apps" with their own icons (PNG via `file_icons`, Windows only), grouped under Apps / Programs / Folders / Files headers.
 - Toolbar "New folder" button and a footer in each pane (+ New folder, item count).
 - Icon extraction is unverified on Windows; Store shortcuts without a target fall back to the shortcut icon.
+
+## Cleaner: Windows Update downloads
+- Cause of "Cleaned 0 B, N skipped": the folder needs administrator rights and TidyX itself never runs elevated.
+- New elevated op `clean_windows_update` (no path in the job; folder from `SystemRoot`). It stops wuauserv and bits, empties `SoftwareDistribution\Download`, restarts only the services it stopped. The UI sends admin targets through it after a UAC prompt.
+- Unverified on Windows.

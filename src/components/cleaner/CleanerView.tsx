@@ -44,10 +44,19 @@ export default function CleanerView() {
       danger: true,
     });
     if (!ok) return;
-    if (pick.some((r) => r.needs_second_confirm) && !(await ui().confirm({ title: "Windows Update cache", body: "Removing it can force Windows to download updates again and may need administrator rights. Continue?", ok: "Continue", danger: true }))) return;
+    if (pick.some((r) => r.needs_second_confirm) && !(await ui().confirm({ title: "Windows Update cache", body: "Windows will ask for administrator permission. Windows Update stops for a moment, its download folder is emptied, then it starts again. Pending updates download again. Continue?", ok: "Continue", danger: true }))) return;
     setBusy(true);
     try {
-      const r = await call<CleanReport>("cleaner_clean", { ids: pick.map((x) => x.id) });
+      const plain = pick.filter((x) => !x.needs_admin);
+      const admin = pick.some((x) => x.needs_admin);
+      const r: CleanReport = { deleted: 0, bytes: 0, skipped: 0 };
+      const add = (x: CleanReport) => {
+        r.deleted += x.deleted;
+        r.bytes += x.bytes;
+        r.skipped += x.skipped;
+      };
+      if (plain.length) add(await call<CleanReport>("cleaner_clean", { ids: plain.map((x) => x.id) }));
+      if (admin) add(await call<CleanReport>("cleaner_clean_elevated"));
       ui().say(`Cleaned ${fmtBytes(r.bytes)} (${r.deleted} files${r.skipped ? `, ${r.skipped} skipped` : ""})`);
       await scan();
     } catch (e) {

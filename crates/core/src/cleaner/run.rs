@@ -1,4 +1,4 @@
-use super::registry::{Root, Target};
+use super::registry::{registry, Env, Root, Target};
 use crate::error::{AppError, Result};
 use serde::Serialize;
 use std::fs;
@@ -13,7 +13,7 @@ pub struct ScanResult {
     pub blocked_by: Option<String>,
 }
 
-#[derive(Debug, Default, Serialize, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Serialize, serde::Deserialize, PartialEq, Eq)]
 pub struct CleanReport {
     pub deleted: u64,
     pub bytes: u64,
@@ -117,6 +117,24 @@ pub fn clean(t: &Target, scanned: &ScanResult) -> Result<CleanReport> {
     Ok(rep)
 }
 
+const WU_SERVICES: [&str; 2] = ["wuauserv", "bits"];
+
+/// Empties `<windir>/SoftwareDistribution/Download` while Windows Update is stopped, then restarts only the
+/// services this call stopped. `service(name, start)` returns true when the change worked. Needs admin rights
+/// on a real system, so it runs only in the elevated step.
+pub fn clean_windows_update(windir: &Path, service: &dyn Fn(&str, bool) -> bool) -> Result<CleanReport> {
+    let t = registry(&Env { windir: Some(windir.to_path_buf()), ..Default::default() })
+        .into_iter()
+        .find(|t| t.id == "win.update")
+        .ok_or_else(|| AppError::new("no_target", "Windows Update target is not available"))?;
+    let stopped: Vec<&str> = WU_SERVICES.iter().copied().filter(|s| service(s, false)).collect();
+    let r = clean(&t, &scan(&t, &|_| false));
+    for s in stopped {
+        service(s, true);
+    }
+    r
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -206,5 +224,22 @@ mod tests {
         let mut s = scan(&t, &|_| false);
         s.target_id = "other".into();
         assert_eq!(clean(&t, &s).unwrap_err().code, "mismatch");
+    }
+
+    #[test]
+    fn windows_update_clean_empties_download_and_restarts_only_what_it_stopped() {
+        let d = tempfile::tempdir().unwrap();
+        let dl = d.path().join("SoftwareDistribution/Download/abc");
+        fs::create_dir_all(&dl).unwrap();
+        fs::write(dl.join("f.cab"), vec![0; 10]).unwrap();
+        let log = std::cell::RefCell::new(Vec::new());
+        let svc = |n: &str, start: bool| {
+            log.borrow_mut().push(format!("{n}:{start}"));
+            n == "wuauserv" // bits was not running, so it is neither stopped nor restarted
+        };
+        let r = clean_windows_update(d.path(), &svc).unwrap();
+        assert_eq!((r.deleted, r.bytes, r.skipped), (1, 10, 0));
+        assert!(!dl.join("f.cab").exists());
+        assert_eq!(*log.borrow(), ["wuauserv:false", "bits:false", "wuauserv:true"]);
     }
 }

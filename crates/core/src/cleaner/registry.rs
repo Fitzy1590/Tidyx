@@ -133,7 +133,7 @@ pub fn registry(env: &Env) -> Vec<Target> {
             Risk::Advanced,
             true,
             None,
-            Some("Needs administrator. Stop the Windows Update service first"),
+            Some("Needs administrator. Windows Update is stopped briefly, then restarted"),
             vec![root(w.join("SoftwareDistribution/Download"))],
         ));
     }
