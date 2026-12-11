@@ -4525,7 +4525,7 @@ dependencies = [
 
 [[package]]
 name = "tidyx"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "adb_client",
  "serde",
@@ -4539,7 +4539,7 @@ dependencies = [
 
 [[package]]
 name = "tidyx-core"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "adb_client",
  "flate2",
