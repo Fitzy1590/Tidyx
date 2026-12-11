@@ -57,8 +57,12 @@ export function SearchPalette() {
   }, [open, q, run]);
 
   const shown = filter === "all" ? hits : hits.filter((h) => h.kind === filter);
-  useEffect(() => setAt(0), [q, filter]);
-  useEffect(() => document.getElementById(`sp-${at}`)?.scrollIntoView({ block: "nearest" }), [at]);
+  useEffect(() => {
+    setAt(0);
+  }, [q, filter]);
+  useEffect(() => {
+    document.getElementById(`sp-${at}`)?.scrollIntoView({ block: "nearest" });
+  }, [at]);
 
   if (!open) return null;
 
