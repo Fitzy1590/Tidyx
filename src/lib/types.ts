@@ -10,7 +10,7 @@ export interface SearchHit {
   name: string;
   path: string;
   is_dir: boolean;
-  kind: "folder" | "program" | "file";
+  kind: "app" | "folder" | "program" | "file";
 }
 
 export interface Place {

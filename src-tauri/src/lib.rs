@@ -52,6 +52,7 @@ pub fn run() {
             cmds::search_start,
             cmds::search_status,
             cmds::search_query,
+            cmds::file_icons,
             cmds::open_path,
             cmds::show_properties,
             cmds::fs_rename,

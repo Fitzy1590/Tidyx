@@ -12,5 +12,5 @@ paths:
 - Delete defaults to trash (`trash` crate). Permanent delete only via Shift+Del or explicit toggle, and always confirmed.
 - Recursive operations must not follow symlinks or junctions. Test exists for this; keep it green.
 - Copy/move conflicts: ask / skip / rename / overwrite. Default is ask.
-- Paths shown in UI use JetBrains Mono. Sizes use binary units (KiB, MiB, GiB) with one decimal.
+- Paths shown in UI use Geist with tabular figures. Sizes use binary units (KiB, MiB, GiB) with one decimal.
 - Every destructive batch writes to the operation journal (SPEC §3).

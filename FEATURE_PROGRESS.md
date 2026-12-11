@@ -86,3 +86,8 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - [x] Bulk uninstall: checkbox column, shift-range, select all, one batch (sequential uninstallers, Stop button, one restore point), one grouped leftover review, one admin prompt. A cancelled or failed uninstaller leaves that program's leftovers unticked with a warning. Verified vs mock only; not yet run on Windows
 - [ ] NOT built: Hunter mode (crosshair picker), Android uninstall, Autorun manager, Browsers cleaner
 - Known limits: uninstallers that hand off to a second process can return before they finish, so scan leftovers after the program is gone; the restore point and some uninstallers need administrator rights
+
+## Search palette: app-style results
+- Start Menu shortcuts rank first as "Apps" with their own icons (PNG via `file_icons`, Windows only), grouped under Apps / Programs / Folders / Files headers.
+- Toolbar "New folder" button and a footer in each pane (+ New folder, item count).
+- Icon extraction is unverified on Windows; Store shortcuts without a target fall back to the shortcut icon.

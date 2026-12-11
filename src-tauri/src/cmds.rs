@@ -245,6 +245,12 @@ pub async fn search_start(state: State<'_, AppState>) -> Result<()> {
     .map_err(|e| AppError::new("join", e.to_string()))
 }
 
+/// App icons (PNG data URLs) for shortcuts and executables, aligned with `paths`. Windows only.
+#[tauri::command]
+pub async fn file_icons(paths: Vec<String>) -> Result<Vec<Option<String>>> {
+    blocking(move || Ok(tidyx_core::icons::file_icons(&paths))).await
+}
+
 #[tauri::command]
 pub fn search_status(state: State<'_, AppState>) -> tidyx_core::search::Status {
     state.search.status()

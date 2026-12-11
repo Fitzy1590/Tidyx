@@ -116,6 +116,7 @@ export async function mockCall(cmd: string, a: Record<string, unknown>): Promise
   await wait(5);
   switch (cmd) {
     case "search_start": return null;
+    case "file_icons": return (a.paths as string[]).map(() => MOCK_ICON);
     case "search_status": return { indexed: MOCK_HITS.length, running: false };
     case "search_query": {
       const t = String(a.q).toLowerCase().split(/\s+/).filter(Boolean);
@@ -224,10 +225,11 @@ function mockTop() {
   return { totals: Object.values(totals).sort((a, b) => b.bytes - a.bytes), files };
 }
 
-const MOCK_HITS: { name: string; path: string; is_dir: boolean; kind: "folder" | "program" | "file" }[] = [
+const MOCK_ICON = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+const MOCK_HITS: { name: string; path: string; is_dir: boolean; kind: "app" | "folder" | "program" | "file" }[] = [
   { name: "Steam", path: "C:\\Program Files (x86)\\Steam", is_dir: true, kind: "folder" },
   { name: "steam.exe", path: "C:\\Program Files (x86)\\Steam\\steam.exe", is_dir: false, kind: "program" },
-  { name: "Steam.lnk", path: "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Steam\\Steam.lnk", is_dir: false, kind: "program" },
+  { name: "Steam.lnk", path: "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Steam\\Steam.lnk", is_dir: false, kind: "app" },
   { name: "steamapps", path: "D:\\Games\\Steam\\steamapps", is_dir: true, kind: "folder" },
   { name: "invoice-2026-11.pdf", path: "C:\\Users\\fitz\\Downloads\\invoice-2026-11.pdf", is_dir: false, kind: "file" },
   { name: "Invoices", path: "C:\\Users\\fitz\\Documents\\Invoices", is_dir: true, kind: "folder" },

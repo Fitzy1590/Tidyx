@@ -14,6 +14,8 @@ struct Item {
     lc: Box<str>,
     parent: u32,
     dir: bool,
+    /// A shortcut inside a Start Menu folder: what the Start menu lists as an app.
+    app: bool,
 }
 
 #[derive(Default)]
@@ -28,7 +30,7 @@ pub struct Hit {
     pub name: String,
     pub path: String,
     pub is_dir: bool,
-    /// "folder", "program" (exe, msi, lnk) or "file".
+    /// "app" (Start Menu shortcut), "folder", "program" (other exe, msi, lnk) or "file".
     pub kind: &'static str,
 }
 
@@ -72,6 +74,9 @@ fn kind_of(name: &str, dir: bool) -> &'static str {
         _ => "file",
     }
 }
+
+/// Added to the score of Start Menu shortcuts so apps list first.
+const APP_BONUS: u32 = 5000;
 
 /// 0 means no match. Higher is better: exact name, then prefix, then word start, then substring.
 fn score(lc: &str, tokens: &[String], dir: bool) -> u32 {
@@ -138,6 +143,7 @@ impl SearchIndex {
                 return;
             }
             let Ok(rd) = std::fs::read_dir(&dir) else { continue };
+            let in_start = dir.to_string_lossy().to_ascii_lowercase().contains("start menu");
             let mut batch: Vec<(String, bool)> = Vec::new();
             for e in rd.flatten() {
                 let Ok(ft) = e.file_type() else { continue };
@@ -162,7 +168,8 @@ impl SearchIndex {
                     todo.push((p, (d.dirs.len() - 1) as u32));
                 }
                 let lc = name.to_lowercase().into_boxed_str();
-                d.items.push(Item { name: name.into_boxed_str(), lc, parent: id, dir: is_dir });
+                let app = in_start && !is_dir && lc.ends_with(".lnk");
+                d.items.push(Item { name: name.into_boxed_str(), lc, parent: id, dir: is_dir, app });
             }
             self.count.store(d.items.len() as u64, Ordering::Relaxed);
         }
@@ -181,21 +188,29 @@ impl SearchIndex {
             .enumerate()
             .filter_map(|(i, it)| {
                 let s = score(&it.lc, &tokens, it.dir);
-                (s > 0).then_some((s, i))
+                (s > 0).then_some((s + if it.app { APP_BONUS } else { 0 }, i))
             })
             .collect();
-        let n = limit.min(hits.len());
+        // Take extra so that dropping duplicate app names (all-users and per-user Start Menus) still fills `limit`.
+        let n = (limit * 2).min(hits.len());
         if n == 0 {
             return vec![];
         }
         hits.select_nth_unstable_by(n - 1, |a, b| b.0.cmp(&a.0));
         hits.truncate(n);
         hits.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+        let mut seen_apps: HashSet<&str> = HashSet::new();
         hits.into_iter()
+            .filter(|&(_, i)| {
+                let it = &d.items[i];
+                !it.app || seen_apps.insert(&it.lc)
+            })
+            .take(limit)
             .map(|(_, i)| {
                 let it = &d.items[i];
                 let path = Path::new(&*d.dirs[it.parent as usize]).join(&*it.name);
-                Hit { name: it.name.to_string(), path: path.to_string_lossy().into_owned(), is_dir: it.dir, kind: kind_of(&it.name, it.dir) }
+                let kind = if it.app { "app" } else { kind_of(&it.name, it.dir) };
+                Hit { name: it.name.to_string(), path: path.to_string_lossy().into_owned(), is_dir: it.dir, kind }
             })
             .collect()
     }
@@ -272,6 +287,25 @@ mod tests {
         let i = Arc::new(SearchIndex::default());
         i.build(&[t.path().join("apps"), t.path().to_path_buf()]);
         assert_eq!(i.query("tool", 10).len(), 1);
+    }
+
+    #[test]
+    fn start_menu_shortcuts_list_first_as_apps_without_duplicates() {
+        let t = tempfile::tempdir().unwrap();
+        for sm in ["ProgramData/Microsoft/Windows/Start Menu/Programs", "Users/me/AppData/Roaming/Microsoft/Windows/Start Menu/Programs"] {
+            fs::create_dir_all(t.path().join(sm)).unwrap();
+            fs::write(t.path().join(sm).join("Google Chrome.lnk"), b"").unwrap();
+        }
+        fs::create_dir_all(t.path().join("chrome")).unwrap();
+        fs::write(t.path().join("chrome/chrome.exe"), b"").unwrap();
+        fs::write(t.path().join("notes.lnk"), b"").unwrap();
+        let h = idx(t.path()).query("chrome", 10);
+        assert_eq!(h[0].kind, "app");
+        assert_eq!(h[0].name, "Google Chrome.lnk");
+        assert_eq!(h.iter().filter(|x| x.kind == "app").count(), 1);
+        assert!(h.iter().any(|x| x.kind == "folder") && h.iter().any(|x| x.kind == "program"));
+        // A shortcut outside a Start Menu folder is only a program.
+        assert_eq!(idx(t.path()).query("notes", 5)[0].kind, "program");
     }
 
     #[test]

@@ -9,3 +9,4 @@ pub mod remote;
 pub mod uninstall;
 pub mod elevated;
 pub mod search;
+pub mod icons;

@@ -3,12 +3,14 @@ import { useTabs } from "../../lib/explorer/tabStore";
 import { call, errMessage } from "../../lib/ipc";
 import { parentPath } from "../../lib/format";
 import { useUI } from "../../lib/ui";
+import { GROUP_LABEL, displayName, groupHits } from "../../lib/search/groups";
+import { loadIcons } from "../../lib/search/icons";
 import type { SearchHit } from "../../lib/types";
 import { FileTypeIcon, Icon, kindClass } from "../Icon";
 
 type Filter = "all" | "folder" | "program" | "file";
 const FILTERS: [Filter, string][] = [["all", "All"], ["folder", "Folders"], ["program", "Programs"], ["file", "Files"]];
-const KIND_LABEL = { folder: "Folder", program: "Program", file: "File" } as const;
+const KIND_LABEL = { app: "App", folder: "Folder", program: "Program", file: "File" } as const;
 
 export function SearchPalette() {
   const open = useUI((s) => s.palette);
@@ -56,7 +58,20 @@ export function SearchPalette() {
     return () => clearTimeout(t);
   }, [open, q, run]);
 
-  const shown = filter === "all" ? hits : hits.filter((h) => h.kind === filter);
+  const [icons, setIcons] = useState<Map<string, string>>(new Map());
+  const wanted = filter === "program" ? ["app", "program"] : filter === "all" ? ["app", "program", "folder", "file"] : [filter];
+  const shown = groupHits(hits.filter((h) => wanted.includes(h.kind)));
+  const iconKey = shown.filter((h) => h.kind === "app" || h.kind === "program").slice(0, 12).map((h) => h.path).join("\n");
+  useEffect(() => {
+    if (!iconKey) return;
+    let alive = true;
+    void loadIcons(iconKey.split("\n")).then((m) => {
+      if (alive) setIcons(new Map(m));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [iconKey]);
   useEffect(() => {
     setAt(0);
   }, [q, filter]);
@@ -102,11 +117,20 @@ export function SearchPalette() {
         </div>
         <div className="spl" id="sp-list" role="listbox" aria-label="Results">
           {shown.map((h, i) => (
-            <div key={h.path} id={`sp-${i}`} role="option" aria-selected={i === at} className={`spr ${i === at ? "on" : ""}`} onMouseMove={() => setAt(i)} onClick={() => void go(h, false)}>
-              <FileTypeIcon name={h.name} dir={h.is_dir} />
-              <span className="spn">{h.name}</span>
-              <span className="spp muted" title={h.path}>{parentPath(h.path) ?? h.path}</span>
-              <span className={`spk ${kindClass(h.name, h.is_dir)}`}>{KIND_LABEL[h.kind]}</span>
+            <div key={h.path}>
+              {(i === 0 || shown[i - 1].kind !== h.kind) && <div className="sph2">{GROUP_LABEL[h.kind]}</div>}
+              <div id={`sp-${i}`} role="option" aria-selected={i === at} className={`spr ${h.kind === "app" ? "app" : ""} ${i === at ? "on" : ""}`} onMouseMove={() => setAt(i)} onClick={() => void go(h, false)}>
+                {icons.get(h.path) ? <img className="spico" src={icons.get(h.path)} alt="" /> : h.kind === "app" ? <span className="spico ph"><Icon name="file" size={16} /></span> : <FileTypeIcon name={h.name} dir={h.is_dir} />}
+                {h.kind === "app" ? (
+                  <span className="spn2"><span className="spn">{displayName(h)}</span><span className="muted">App</span></span>
+                ) : (
+                  <>
+                    <span className="spn">{displayName(h)}</span>
+                    <span className="spp muted" title={h.path}>{parentPath(h.path) ?? h.path}</span>
+                    <span className={`spk ${kindClass(h.name, h.is_dir)}`}>{KIND_LABEL[h.kind]}</span>
+                  </>
+                )}
+              </div>
             </div>
           ))}
           {q.trim() && !shown.length && <p className="muted spe">{status.running ? "Nothing yet. Still indexing." : "No matches."}</p>}
