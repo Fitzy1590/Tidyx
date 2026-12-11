@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { call, errMessage } from "../../lib/ipc";
 import { fmtBytes } from "../../lib/format";
 import { reclaim } from "../../lib/cleaner/reclaim";
+import { initialOn, KEY, loadSaved } from "../../lib/cleaner/selection";
 import { useUI } from "../../lib/ui";
 import type { CleanReport, CleanScan, Target } from "../../lib/types";
 import { Icon } from "../Icon";
@@ -16,8 +17,18 @@ export default function CleanerView() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    void call<Target[]>("cleaner_targets").then((t) => setRows(t.map((x) => ({ ...x, bytes: 0, files: 0, blocked: null, on: x.default_on }))));
+    const saved = loadSaved(localStorage.getItem(KEY));
+    void call<Target[]>("cleaner_targets").then((t) => setRows(t.map((x) => ({ ...x, bytes: 0, files: 0, blocked: null, on: initialOn(x, saved) }))));
   }, []);
+
+  const toggle = (id: string) => {
+    setRows((rs) => {
+      const next = rs.map((x) => (x.id === id ? { ...x, on: !x.on } : x));
+      const remembered = Object.fromEntries(next.filter((x) => x.risk !== "Advanced").map((x) => [x.id, x.on]));
+      localStorage.setItem(KEY, JSON.stringify(remembered));
+      return next;
+    });
+  };
 
   const scan = async () => {
     setBusy(true);
@@ -77,7 +88,7 @@ export default function CleanerView() {
           <h4><Icon name={p === "Android" ? "phone" : "drive"} size={16} />{p}</h4>
           {list.map((r) => (
             <div className="crow" key={r.id}>
-              <button className={`chk ${r.on && !r.blocked ? "on" : ""}`} role="checkbox" aria-checked={r.on && !r.blocked} aria-label={r.label} disabled={!!r.blocked} onClick={() => setRows((rs) => rs.map((x) => (x.id === r.id ? { ...x, on: !x.on } : x)))}><i /></button>
+              <button className={`chk ${r.on && !r.blocked ? "on" : ""}`} role="checkbox" aria-checked={r.on && !r.blocked} aria-label={r.label} disabled={!!r.blocked} onClick={() => toggle(r.id)}><i /></button>
               <div>
                 <div>{r.label}</div>
                 <div className="p">{r.blocked ? `Close ${r.blocked} to clean this` : r.note ?? (scanned ? `${r.files.toLocaleString()} files` : "Not scanned")}</div>

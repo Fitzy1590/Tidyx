@@ -552,7 +552,7 @@ pub async fn archive_extract(app: AppHandle, path: String, base: String, mode: S
 
 fn env() -> Env {
     let p = |k: &str| std::env::var_os(k).map(PathBuf::from);
-    Env { temp: p("TEMP").or_else(|| p("TMPDIR")), local_app_data: p("LOCALAPPDATA"), windir: p("WINDIR"), android_shared: None }
+    Env { temp: p("TEMP").or_else(|| p("TMPDIR")), local_app_data: p("LOCALAPPDATA"), app_data: p("APPDATA"), windir: p("WINDIR"), android_shared: None }
 }
 
 fn running(name: &str) -> bool {

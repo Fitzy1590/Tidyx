@@ -101,3 +101,12 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - Pick a drive, run the test on it (system drive uses the temp folder), see device type, filesystem, free space and TRIM state.
 - Advice from rules of thumb (HDD defrag, TRIM off, low free space, USB port, slow sequential or small writes). Buttons only open Optimize Drives, Storage settings or the Cleaner; no system setting is changed.
 - Device facts come from PowerShell and `fsutil` on Windows. Unverified on Windows; thresholds are heuristics.
+
+## Cleaner: more targets, remembered choices
+- [x] Chrome cache off by default (opt-in); other browser caches unchanged
+- [x] Remember last ticked targets (localStorage `tidyx.cleaner.v1`); Advanced never remembered as ticked
+- [x] New targets: Windows error reports (Safe), Discord cache (opt-in, blocks while Discord runs)
+- Core and vitest tested on Linux; not run on Windows
+- [ ] Auto updater from GitHub releases: NOT started (needs signing key decision)
+- [ ] FancyZones snap with Shift: NOT started (needs Windows testing)
+- [ ] Disk speed improvements: deferred to next release
