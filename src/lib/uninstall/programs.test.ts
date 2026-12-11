@@ -62,9 +62,9 @@ describe("defaultTicks", () => {
     const r = defaultTicks(g([L("a", "likely"), L("b", "check")]), { forced: false, exitCode: 1 });
     expect([...r.ticked]).toEqual(["a"]);
   });
-  it("ticks nothing when the program's own key is still present", () => {
+  it("ticks likely items but warns when the program's own key is still present", () => {
     const r = defaultTicks(g([L("HKLM\\X", "likely"), L("a", "likely")]), { forced: false, exitCode: 0 });
-    expect([r.ticked.size, r.warning]).toEqual([0, expect.stringContaining("Still listed")]);
+    expect([r.ticked.size, r.warning]).toEqual([2, expect.stringContaining("Still listed")]);
   });
   it("a forced removal ticks the likely items including the key", () => expect(defaultTicks(g([L("HKLM\\X", "likely")]), { forced: true, exitCode: null }).ticked.size).toBe(1));
 });
