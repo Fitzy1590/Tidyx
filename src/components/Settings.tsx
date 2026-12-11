@@ -1,5 +1,6 @@
 import { useSettings } from "../lib/settings";
 import { useUI, type Theme } from "../lib/ui";
+import { checkForUpdate } from "../lib/updater";
 
 const THEMES: { id: Theme; label: string }[] = [
   { id: "glass", label: "Glass" },
@@ -24,7 +25,7 @@ export function SettingsModal() {
   const close = () => useUI.getState().setSettingsOpen(false);
   const theme = useUI((s) => s.theme);
   const setTheme = useUI((s) => s.setTheme);
-  const { singleClick, set } = useSettings();
+  const { singleClick, autoUpdate, set } = useSettings();
   if (!open) return null;
   return (
     <div className="scrim on" onMouseDown={(e) => e.target === e.currentTarget && close()}>
@@ -32,6 +33,9 @@ export function SettingsModal() {
         <h2>Settings</h2>
         <div className="label" style={{ marginTop: 16 }}>Files</div>
         <Switch on={singleClick} label="Open items with a single click" hint="Ctrl-click or Shift-click still selects without opening." onChange={(v) => set({ singleClick: v })} />
+        <div className="label" style={{ marginTop: 16 }}>Updates</div>
+        <Switch on={autoUpdate} label="Check for updates when TidyX starts" hint="Asks before installing. Downloads come from the GitHub releases page." onChange={(v) => set({ autoUpdate: v })} />
+        <div className="actions" style={{ justifyContent: "flex-start" }}><button className="btn" onClick={() => checkForUpdate(true)}>Check now</button></div>
         <div className="label" style={{ marginTop: 16 }}>Appearance</div>
         <div className="seg" role="radiogroup" aria-label="Theme" style={{ width: "fit-content" }}>
           {THEMES.map((t) => (

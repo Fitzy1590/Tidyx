@@ -18,3 +18,4 @@ serde_json = "1"
 sysinfo = { version = "0.33", default-features = false, features = ["system", "disk"] }
 tidyx-core = { path = "../crates/core" }
 adb_client = { version = "4.0.1", default-features = false, features = ["mdns"] }
+tauri-plugin-updater = "2"

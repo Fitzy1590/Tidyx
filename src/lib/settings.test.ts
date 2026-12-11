@@ -23,3 +23,16 @@ it("ignores corrupt stored data", async () => {
   const { useSettings } = await import("./settings");
   expect(useSettings.getState().singleClick).toBe(false);
 });
+
+it("checks for updates on launch by default", async () => {
+  const { useSettings } = await import("./settings");
+  expect(useSettings.getState().autoUpdate).toBe(true);
+});
+
+it("persists the update-on-launch choice", async () => {
+  const a = await import("./settings");
+  a.useSettings.getState().set({ autoUpdate: false });
+  vi.resetModules();
+  const b = await import("./settings");
+  expect(b.useSettings.getState().autoUpdate).toBe(false);
+});
