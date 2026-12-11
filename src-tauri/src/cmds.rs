@@ -238,6 +238,9 @@ pub async fn search_start(state: State<'_, AppState>) -> Result<()> {
         }
         roots.push(home_dir().into());
         roots.retain(|p| p.is_dir());
+        // Warm the icon cache with Start Menu shortcuts so the first search already has icons.
+        let menus: Vec<_> = roots.iter().filter(|p| p.ends_with("Start Menu")).cloned().collect();
+        std::thread::spawn(move || tidyx_core::icons::prefetch(&menus));
         roots.extend(sysinfo::Disks::new_with_refreshed_list().iter().map(|d| d.mount_point().to_path_buf()));
         search.start(roots);
     })
