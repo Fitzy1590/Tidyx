@@ -26,7 +26,13 @@ pub struct AppState {
 }
 
 pub fn run() {
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    // Desktop only: the updater has no Android build.
+    #[cfg(desktop)]
+    {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    builder
         .manage(AppState {
             scans: Default::default(),
             next_scan: AtomicU32::new(1),

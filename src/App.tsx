@@ -4,6 +4,8 @@ import { call, onEvent } from "./lib/ipc";
 import { undoWithToast } from "./lib/explorer/fsApi";
 import { fmtBytes, fmtRate } from "./lib/format";
 import { useDevices } from "./lib/remote/deviceStore";
+import { useSettings } from "./lib/settings";
+import { checkForUpdate } from "./lib/updater";
 import { useUI, type View } from "./lib/ui";
 import type { Progress } from "./lib/types";
 import { Icon, type IconName } from "./components/Icon";
@@ -46,6 +48,10 @@ export function App() {
   useEffect(() => {
     document.body.dataset.theme = theme;
   }, [theme]);
+
+  useEffect(() => {
+    if (useSettings.getState().autoUpdate) void checkForUpdate(false);
+  }, []);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
