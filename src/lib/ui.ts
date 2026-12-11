@@ -38,6 +38,9 @@ interface UI {
   palette: boolean;
   /** Incremented to ask the address bar to enter edit mode. */
   addrEdit: number;
+  /** Incremented to ask the focused pane to create a folder. */
+  newFolderReq: number;
+  requestNewFolder: () => void;
   setView: (v: View) => void;
   setTheme: (t: Theme) => void;
   say: (msg: string, error?: boolean, action?: ToastAction) => void;
@@ -69,6 +72,7 @@ export const useUI = create<UI>((set, get) => ({
   settingsOpen: false,
   palette: false,
   addrEdit: 0,
+  newFolderReq: 0,
   setView: (view) => set({ view }),
   setTheme: (theme) => set({ theme }),
   say: (msg, error, action) => {
@@ -86,5 +90,6 @@ export const useUI = create<UI>((set, get) => ({
   bump: () => set((s) => ({ refresh: s.refresh + 1 })),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
   setPalette: (palette) => set({ palette }),
+  requestNewFolder: () => set((s) => ({ newFolderReq: s.newFolderReq + 1 })),
   editAddress: () => set((s) => ({ view: "explorer", addrEdit: s.addrEdit + 1 })),
 }));

@@ -200,6 +200,16 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
     );
   };
 
+  const newReq = useUI((s) => s.newFolderReq);
+  const seenReq = useRef(newReq);
+  useEffect(() => {
+    if (newReq === seenReq.current) return;
+    seenReq.current = newReq;
+    if (st().focus === pane) void createNew(true);
+    // createNew reads the current listing, so it must not be a dependency
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newReq]);
+
   const other = (): string | null => (dual ? paneTab(st(), pane === "L" ? "R" : "L").path : null);
   const toOther = async (move: boolean) => {
     const dst = other();
@@ -391,6 +401,11 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
             })}
           </div>
         )}
+      </div>
+      <div className="pfoot">
+        {!remote && <button className="pfbtn" onClick={() => void createNew(true)}><Icon name="folderplus" size={16} /> New folder</button>}
+        <span className="grow" style={{ flex: 1 }} />
+        <span className="faint">{rows.length} item{rows.length === 1 ? "" : "s"}{filter ? ` match “${filter}”` : ""}</span>
       </div>
       {menu && menuItems().length > 0 && <ContextMenu x={menu.x} y={menu.y} items={menuItems()} onClose={() => setMenu(null)} />}
     </div>

@@ -20,6 +20,7 @@ export function Toolbar({ filter, setFilter }: { filter: string; setFilter: (s: 
       <button className="iconbtn" aria-label="Forward" disabled={!tab.fwd.length} onClick={() => goForward(focus)}><Icon name="fwd" /></button>
       <button className="iconbtn" aria-label="Up one level" disabled={!parent} onClick={() => goUp(focus)}><Icon name="up" /></button>
       <AddressBar />
+      <button className="iconbtn" aria-label="New folder" title="New folder (Ctrl+Shift+N)" disabled={!tab.path || /^[a-z]+:\/\//i.test(tab.path)} onClick={() => useUI.getState().requestNewFolder()}><Icon name="folderplus" /></button>
       <button className={`iconbtn ${marked ? "on" : ""}`} aria-label={marked ? "Remove bookmark" : "Bookmark this folder"} aria-pressed={marked} title={marked ? "Remove bookmark" : "Bookmark this folder"} disabled={!tab.path || /^[a-z]+:\/\//i.test(tab.path)} onClick={() => usePlaces.getState().bookmark(tab.path)}><Icon name="bookmark" /></button>
       <button className="iconbtn" aria-label="Search this computer" title="Search this computer (Ctrl+K)" onClick={() => useUI.getState().setPalette(true)}><Icon name="search" /></button>
       <label className="search glass" style={{ display: "flex", alignItems: "center", gap: 8, height: 40, padding: "0 12px", borderRadius: "var(--r2)" }}>
