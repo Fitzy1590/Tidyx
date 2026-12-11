@@ -96,3 +96,8 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - Cause of "Cleaned 0 B, N skipped": the folder needs administrator rights and TidyX itself never runs elevated.
 - New elevated op `clean_windows_update` (no path in the job; folder from `SystemRoot`). It stops wuauserv and bits, empties `SoftwareDistribution\Download`, restarts only the services it stopped. The UI sends admin targets through it after a UAC prompt.
 - Unverified on Windows.
+
+## Tools: Disk speed per device
+- Pick a drive, run the test on it (system drive uses the temp folder), see device type, filesystem, free space and TRIM state.
+- Advice from rules of thumb (HDD defrag, TRIM off, low free space, USB port, slow sequential or small writes). Buttons only open Optimize Drives, Storage settings or the Cleaner; no system setting is changed.
+- Device facts come from PowerShell and `fsutil` on Windows. Unverified on Windows; thresholds are heuristics.

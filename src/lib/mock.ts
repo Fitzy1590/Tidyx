@@ -186,6 +186,16 @@ export async function mockCall(cmd: string, a: Record<string, unknown>): Promise
       { size: 3.8e9, sha256: "9f2c41ab77d0e5c1", paths: ["C:\\Users\\fitz\\Videos\\wedding-4k.mp4", "D:\\Backups\\2026\\Videos\\wedding-4k.mp4"] },
       { size: 6.8e6, sha256: "13aa0c9e5b22f7d4", paths: ["C:\\Users\\fitz\\Pictures\\dune.jpg", "C:\\Users\\fitz\\Downloads\\wallpaper-dune.jpg"] },
     ];
+    case "open_tool": return null;
+    case "disk_report": {
+      const nv = String(a.volume).startsWith("C");
+      const facts = { volume: a.volume, kind: nv ? "nvme" : "hdd", model: nv ? "Acme NVMe 1TB" : "Acme 2TB 5400rpm", fs: "NTFS", trim: true, free_pct: a.free_pct ?? null };
+      const bench = a.run_test ? (nv ? { seq_write_mbps: 410, seq_read_mbps: 2900, rand4k_read_iops: 88400, rand4k_write_iops: 24100, approximate: true } : { seq_write_mbps: 48, seq_read_mbps: 120, rand4k_read_iops: 300, rand4k_write_iops: 200, approximate: true }) : null;
+      const recs = nv
+        ? [{ id: "slow-write", level: "warn", title: "Sequential write 410 MB/s is low for this drive", detail: "Below typical NVMe speed.", action: null }]
+        : [{ id: "hdd-defrag", level: "info", title: "Optimise this hard drive now and then", detail: "Spinning drives slow down as files fragment.", action: "optimize_drives" }, { id: "low-free", level: "warn", title: "Only 8% free", detail: "Nearly full drives fragment faster.", action: "cleaner" }];
+      return { facts, bench, recs };
+    }
     case "speed_bench": await wait(400); return { seq_write_mbps: 2410, seq_read_mbps: 6921, rand4k_read_iops: 88400, rand4k_write_iops: 24100, approximate: true };
     case "remote_discover": await wait(300); return [{ name: "adb-PIXEL9-x4k2._adb-tls-connect._tcp.local.", addr: "192.168.1.42:37115" }, { name: "adb-BRAVIA-q9._adb-tls-connect._tcp.local.", addr: "192.168.1.57:5555" }];
     case "remote_pair": await wait(300); if (a.code !== "482916") throw { code: "adb", message: "Wrong pairing code" }; return null;

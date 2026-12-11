@@ -81,6 +81,8 @@ pub fn run() {
             cmds::find_dupes,
             cmds::shred_files,
             cmds::speed_bench,
+            cmds::disk_report,
+            cmds::open_tool,
             cmds::remote_discover,
             cmds::remote_pair,
             cmds::remote_connect,

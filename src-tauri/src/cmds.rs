@@ -675,6 +675,48 @@ pub async fn speed_bench(dir: String, size_mb: u64, ops: u32) -> Result<tools::B
         .map_err(|e| AppError::new("join", e.to_string()))?
 }
 
+#[derive(Serialize)]
+pub struct DiskReport {
+    facts: tools::Facts,
+    bench: Option<tools::Bench>,
+    recs: Vec<tools::Rec>,
+}
+
+/// Device facts, an optional speed test and plain advice for one volume. The test writes a scratch file that is removed
+/// afterwards: in the temp folder for the system drive (its root is not writable), otherwise in the volume root.
+#[tauri::command]
+pub async fn disk_report(volume: String, free_pct: Option<f64>, run_test: bool) -> Result<DiskReport> {
+    blocking(move || {
+        let facts = tools::facts(&volume, free_pct);
+        let sys = std::env::var("SystemDrive").unwrap_or_default();
+        let dir = if !sys.is_empty() && volume.to_lowercase().starts_with(&sys.to_lowercase()) { std::env::temp_dir() } else { PathBuf::from(&volume) };
+        let bench = if run_test { Some(tools::bench(&dir, 256, 2000)?) } else { None };
+        let recs = tools::recommend(&facts, bench.as_ref());
+        Ok(DiskReport { facts, bench, recs })
+    })
+    .await
+}
+
+/// Opens a Windows tool that a recommendation points at. A fixed list, nothing the caller can choose.
+#[tauri::command]
+pub fn open_tool(action: tools::Action) -> Result<()> {
+    #[cfg(windows)]
+    {
+        use tools::Action::*;
+        let r = match action {
+            OptimizeDrives => std::process::Command::new("dfrgui.exe").spawn(),
+            StorageSettings => std::process::Command::new("explorer.exe").arg("ms-settings:storagesense").spawn(),
+            Cleaner => return Ok(()),
+        };
+        r.map(|_| ()).map_err(|e| AppError::new("open_tool", e.to_string()))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = action;
+        Err(AppError::new("unsupported", "this tool is only on Windows"))
+    }
+}
+
 // ---------- remote ----------
 
 #[derive(Serialize)]

@@ -97,6 +97,26 @@ export interface Bench {
   rand4k_write_iops: number;
   approximate: boolean;
 }
+export interface DiskFacts {
+  volume: string;
+  kind: "hdd" | "ssd" | "nvme" | "usb" | "unknown";
+  model: string | null;
+  fs: string | null;
+  trim: boolean | null;
+  free_pct: number | null;
+}
+export interface DiskRec {
+  id: string;
+  level: "good" | "info" | "warn";
+  title: string;
+  detail: string;
+  action: "optimize_drives" | "storage_settings" | "cleaner" | null;
+}
+export interface DiskReport {
+  facts: DiskFacts;
+  bench: Bench | null;
+  recs: DiskRec[];
+}
 export interface RemoteEntry {
   name: string;
   is_dir: boolean;
