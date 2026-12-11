@@ -1,0 +1,20 @@
+[package]
+name = "tidyx"
+version = "0.1.1"
+edition = "2021"
+license = "UNLICENSED"
+
+[lib]
+name = "tidyx_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sysinfo = { version = "0.33", default-features = false, features = ["system", "disk"] }
+tidyx-core = { path = "../crates/core" }
+adb_client = { version = "4.0.1", default-features = false, features = ["mdns"] }

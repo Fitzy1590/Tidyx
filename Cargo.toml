@@ -1,0 +1,5 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "src-tauri"]
+# `cargo test` at the root builds only the core crate. The shell needs WebKit/WebView2 system libraries.
+default-members = ["crates/core"]
