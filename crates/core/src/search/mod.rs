@@ -182,15 +182,30 @@ impl SearchIndex {
             return vec![];
         }
         let d = self.data.lock().unwrap();
-        let mut hits: Vec<(u32, usize)> = d
-            .items
-            .iter()
-            .enumerate()
-            .filter_map(|(i, it)| {
-                let s = score(&it.lc, &tokens, it.dir);
-                (s > 0).then_some((s + if it.app { APP_BONUS } else { 0 }, i))
-            })
-            .collect();
+        // Scan in parallel chunks: a 1M-name index takes tens of ms on one thread.
+        let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+        let chunk = d.items.len().div_ceil(threads).max(1);
+        let mut hits: Vec<(u32, usize)> = std::thread::scope(|s| {
+            let workers: Vec<_> = d
+                .items
+                .chunks(chunk)
+                .enumerate()
+                .map(|(c, items)| {
+                    let tokens = &tokens;
+                    s.spawn(move || {
+                        items
+                            .iter()
+                            .enumerate()
+                            .filter_map(|(j, it)| {
+                                let sc = score(&it.lc, tokens, it.dir);
+                                (sc > 0).then_some((sc + if it.app { APP_BONUS } else { 0 }, c * chunk + j))
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                })
+                .collect();
+            workers.into_iter().flat_map(|w| w.join().unwrap()).collect()
+        });
         // Take extra so that dropping duplicate app names (all-users and per-user Start Menus) still fills `limit`.
         let n = (limit * 2).min(hits.len());
         if n == 0 {

@@ -110,3 +110,8 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - [x] Auto updater: `tauri-plugin-updater` 2.x (desktop only), signed with the minisign key in `tauri.conf.json`. Checks GitHub `latest.json` on launch (Settings toggle, default on) and via "Check now". Asks before installing. Builds need `TAURI_SIGNING_PRIVATE_KEY` and its password, and `latest.json` must be uploaded with each release. Compiles on Linux; NOT run on Windows
 - [ ] FancyZones snap with Shift: NOT started (needs Windows testing)
 - [ ] Disk speed improvements: deferred to next release
+
+## Search palette: speed
+- Query scan runs in parallel chunks (1M names: about 10-36 ms on 4 cores, was 29-56 ms, release build, synthetic index).
+- No debounce; stale replies are dropped. Footer shows result count and query time in ms.
+- Timing is measured in the UI around the IPC call. Not run on Windows.
