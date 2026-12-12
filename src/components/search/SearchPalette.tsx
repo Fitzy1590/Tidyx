@@ -20,12 +20,20 @@ export function SearchPalette() {
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [at, setAt] = useState(0);
   const [status, setStatus] = useState({ indexed: 0, running: false });
+  const [ms, setMs] = useState<number | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const seq = useRef(0);
 
+  // Only the newest query may write results, so a slow old reply cannot overwrite a newer one.
   const run = useCallback(async (text: string) => {
-    if (!text.trim()) return setHits([]);
+    const id = ++seq.current;
+    if (!text.trim()) { setHits([]); setMs(null); return; }
+    const t0 = performance.now();
     try {
-      setHits(await call<SearchHit[]>("search_query", { q: text, limit: 200 }));
+      const found = await call<SearchHit[]>("search_query", { q: text, limit: 200 });
+      if (id !== seq.current) return;
+      setHits(found);
+      setMs(performance.now() - t0);
     } catch (e) {
       useUI.getState().say(errMessage(e), true);
     }
@@ -34,7 +42,7 @@ export function SearchPalette() {
   // Open: focus, and start the index the first time it is needed.
   useEffect(() => {
     if (!open) return;
-    setQ(""); setHits([]); setAt(0); setFilter("all");
+    setQ(""); setHits([]); setMs(null); setAt(0); setFilter("all");
     requestAnimationFrame(() => input.current?.focus());
     void call<{ indexed: number; running: boolean }>("search_status").then(async (s) => {
       if (!s.indexed && !s.running) await call("search_start");
@@ -53,9 +61,7 @@ export function SearchPalette() {
   }, [open, status.running, q, run]);
 
   useEffect(() => {
-    if (!open) return;
-    const t = setTimeout(() => void run(q), 80);
-    return () => clearTimeout(t);
+    if (open) void run(q);
   }, [open, q, run]);
 
   const [icons, setIcons] = useState<Map<string, string>>(new Map());
@@ -139,6 +145,7 @@ export function SearchPalette() {
         <div className="spf">
           <span className="muted">{status.running ? `Indexing, ${status.indexed.toLocaleString()} items so far` : `${status.indexed.toLocaleString()} items indexed`}</span>
           <span style={{ flex: 1 }} />
+          {q.trim() && ms !== null && <span className="muted" style={{ fontVariantNumeric: "tabular-nums" }}>{shown.length} results in {ms < 10 ? ms.toFixed(1) : Math.round(ms)} ms</span>}
           <button className="pglink" onClick={async () => { await call("search_start"); setStatus(await call("search_status")); }}>Rebuild index</button>
           <span className="faint">Enter open · Ctrl+Enter show in folder · Tab type · Esc close</span>
         </div>
