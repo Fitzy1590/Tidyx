@@ -115,3 +115,13 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - Query scan runs in parallel chunks (1M names: about 10-36 ms on 4 cores, was 29-56 ms, release build, synthetic index).
 - No debounce; stale replies are dropped. Footer shows result count and query time in ms.
 - Timing is measured in the UI around the IPC call. Not run on Windows.
+
+## Audit 2026-12-14 (details in SPEC §7-9)
+- [x] Repo audited from code on Linux; governance files already existed, so this pass corrected `CLAUDE.md` and extended `.claude/settings.json` deny list instead of recreating them
+- [x] Build check, Linux, commit 033f6b4: `cargo check` passes; `cargo test` 106 + 10 passed, 0 failed; `npm test` 67 passed (16 files). `cargo check -p tidyx` (Tauri shell) not re-run here
+- [ ] 100k-entry browse benchmark: NOT run, no fixture exists (SPEC A1)
+- [ ] Real-drive MFT scan: NOT built; no benchmark possible without Windows (A5)
+- [ ] ADB real-device pairing and transfer: NOT tested, no device here (A6, A7)
+- [ ] `list_dir` skips unreadable entries instead of failing the folder: NOT fixed, proposed (A2)
+- [ ] `notify` watcher: NOT built (A3)
+- Next step: add the 100k fixture and smoke test (SPEC §8 item 1)

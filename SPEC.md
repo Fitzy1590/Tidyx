@@ -141,3 +141,37 @@ Out of scope for v1: macOS, Linux, iOS, Tizen. Note: "SDB" is Samsung's Tizen br
 2. Distribution: MSIX (needed for Win11 top-level context menu) vs plain installer + legacy verbs.
 3. Android store: Play Store restricts `MANAGE_EXTERNAL_STORAGE` to approved file managers; may need sideload/F-Droid build. [ESTABLISHED policy; approval outcome UNKNOWN]
 4. Licence of TidyX itself (affects `unrar` and libarchive linking).
+
+## 7. Audit findings (2026-12-14, from code on `main` at 033f6b4)
+Method: read source, ran `cargo check`, `cargo test`, `npm test` on Linux. No benchmark was run. Windows-only paths (MFT raw read, elevated helper, WebView2) and ADB devices cannot run in this environment.
+
+| # | Area | Finding | Tag |
+|---|---|---|---|
+| A1 | Virtualization | `FilePane`, `TopFiles`, `UninstallView` use `@tanstack/react-virtual`. No 100k-row test or measurement exists, so the §2.4 budget is unverified. | [ESTABLISHED] |
+| A2 | Listing | `list_dir` returns every entry in one `Vec` over one IPC call, and `e.metadata()?` aborts the whole listing if one entry fails. Large folders pay full serialization before first paint. | [ESTABLISHED] code; impact [UNCERTAIN] until measured |
+| A3 | Watcher | §4.1 specifies a `notify` watcher. `notify` is not a dependency; no watcher exists. | [ESTABLISHED] |
+| A4 | Search index | Name index is in-memory `Vec`, built by walking drives (not MFT). First index of a large drive can be slow and RAM-heavy (already noted in FEATURE_PROGRESS). | [ESTABLISHED] |
+| A5 | MFT | `disk/mft.rs` parses a generic `Read + Seek` and passes a synthetic-image test. Nothing opens `\\.\C:` and `elevated.rs` has no MFT op, so no real-drive scan exists. "Sub-second" is unmeasured. | [ESTABLISHED] |
+| A6 | ADB discovery | Discovery uses `adb_client` mDNS (`_adb-tls-connect._tcp`, `_adb-tls-pairing._tcp`). Pairing needs a running `adb` server (`ADBServer::pair`). SSDP is not used and is not part of ADB. | [ESTABLISHED] |
+| A7 | ADB sockets | Real `AdbDevice` push/pull has no test; the in-memory fake is the only transfer test. Drops, reconnect and resume are unbuilt. | [ESTABLISHED] |
+| A8 | Memory leaks | Not audited at runtime; no leak found by reading, none ruled out. | [UNKNOWN] |
+| A9 | Governance | `CLAUDE.md` still described Phase 2 as future and a nonexistent `plugins/tidyx-android/`. Fixed in this change. | [ESTABLISHED] |
+
+Not supported by code: SDB/Tizen (out of scope, §1), Android and TV (no Kotlin plugin), drag-and-drop to Windows Explorer (not verified).
+
+## 8. Prioritized roadmap (proposal, nothing here is built by this change)
+1. **Measure first.** Add a 100k-entry fixture and a Vitest/Playwright smoke test for `FilePane` (closes A1, §5 mandatory test).
+2. **Listing path.** Test `list_dir` with an unreadable entry, skip bad entries instead of failing the folder, then chunk results to the UI (A2).
+3. **Raw volume open + elevated MFT op** in `tidyx-elevated.exe`, then measure on real NTFS drives (A5). Needs a Windows machine.
+4. **Real-device ADB test** on one phone and one Android TV: pair, list, push, pull, cancel, Wi-Fi drop mid-transfer (A6, A7).
+5. **Watcher** (`notify`) to invalidate tab and tree caches (A3).
+6. **QuickLook gaps:** syntax highlighting, audio waveform, HEVC check.
+7. **Shell integration** for Extract Here (needs MSIX decision, §6.2).
+8. **Android and TV** Kotlin plugin.
+
+Immediate next step: item 1, because every performance claim in the target depends on a number we do not yet have.
+
+## 9. Candidate upgrades (unverified, evaluate before adopting)
+- Chunked/streamed `list_dir` via Tauri channel instead of one Vec. [PLAUSIBLE]
+- `symphonia` waveform in Rust and `shiki` highlighting, both already named in §4.6. [PLAUSIBLE]
+- Bundled `adb` fallback for pairing if no server is present (§4.2 fallback). [UNCERTAIN]
