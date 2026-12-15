@@ -17,7 +17,8 @@ jobs:
         with: { workspaces: ". -> target" }
       - run: npm ci
       # Overrides createUpdaterArtifacts so no updater signing key is needed. The installer is not updater-signed.
-      - run: npx tauri build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
+      - shell: bash
+        run: npx tauri build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
       - uses: actions/upload-artifact@v4
         with:
           name: TidyX-windows-unsigned
