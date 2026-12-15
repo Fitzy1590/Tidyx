@@ -67,6 +67,23 @@ mod tests {
     }
 
     #[test]
+    fn lists_100k_entries() {
+        let d = tempfile::tempdir().unwrap();
+        for i in 0..100_000u32 {
+            fs::write(d.path().join(format!("f{i}.txt")), "").unwrap();
+        }
+        for i in 0..100u32 {
+            fs::create_dir(d.path().join(format!("d{i}"))).unwrap();
+        }
+        let t = std::time::Instant::now();
+        let l = list_dir(d.path()).unwrap();
+        eprintln!("list_dir 100100 entries: {:?}", t.elapsed());
+        assert_eq!(l.len(), 100_100);
+        assert!(l[..100].iter().all(|e| e.is_dir));
+        assert!(l[100..].iter().all(|e| !e.is_dir));
+    }
+
+    #[test]
     fn missing_dir_is_error() {
         assert!(list_dir(Path::new("/definitely/not/here")).is_err());
     }

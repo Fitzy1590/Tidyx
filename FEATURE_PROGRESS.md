@@ -119,7 +119,7 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 ## Audit 2026-12-14 (details in SPEC §7-9)
 - [x] Repo audited from code on Linux; governance files already existed, so this pass corrected `CLAUDE.md` and extended `.claude/settings.json` deny list instead of recreating them
 - [x] Build check, Linux, commit 033f6b4: `cargo check` passes; `cargo test` 106 + 10 passed, 0 failed; `npm test` 67 passed (16 files). `cargo check -p tidyx` (Tauri shell) not re-run here
-- [ ] 100k-entry browse benchmark: NOT run, no fixture exists (SPEC A1)
+- [x] 100k-entry smoke tests (SPEC A1): `list_dir` core test (100,100 entries) and Vitest `browse100k.test.ts` (sort of 100k rows; virtualizer yields under 60 of 100k rows). Measured on this Linux container, debug build, not Windows: `list_dir` 401 ms. Excludes IPC serialization, React paint and scroll fps, so the SPEC §2.4 budget (first paint < 300 ms, 60 fps) is still UNVERIFIED
 - [ ] Real-drive MFT scan: NOT built; no benchmark possible without Windows (A5)
 - [ ] ADB real-device pairing and transfer: NOT tested, no device here (A6, A7)
 - [ ] `list_dir` skips unreadable entries instead of failing the folder: NOT fixed, proposed (A2)
