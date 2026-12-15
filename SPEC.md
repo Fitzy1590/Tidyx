@@ -147,7 +147,7 @@ Method: read source, ran `cargo check`, `cargo test`, `npm test` on Linux. No be
 
 | # | Area | Finding | Tag |
 |---|---|---|---|
-| A1 | Virtualization | `FilePane`, `TopFiles`, `UninstallView` use `@tanstack/react-virtual`. No 100k-row test or measurement exists, so the §2.4 budget is unverified. | [ESTABLISHED] |
+| A1 | Virtualization | `FilePane`, `TopFiles`, `UninstallView` use `@tanstack/react-virtual`. Smoke tests for 100k rows now exist (`list.rs`, `browse100k.test.ts`); `list_dir` took 401 ms in a Linux debug build, so the §2.4 budget is still unverified end to end. | [ESTABLISHED] |
 | A2 | Listing | `list_dir` returns every entry in one `Vec` over one IPC call, and `e.metadata()?` aborts the whole listing if one entry fails. Large folders pay full serialization before first paint. | [ESTABLISHED] code; impact [UNCERTAIN] until measured |
 | A3 | Watcher | §4.1 specifies a `notify` watcher. `notify` is not a dependency; no watcher exists. | [ESTABLISHED] |
 | A4 | Search index | Name index is in-memory `Vec`, built by walking drives (not MFT). First index of a large drive can be slow and RAM-heavy (already noted in FEATURE_PROGRESS). | [ESTABLISHED] |
