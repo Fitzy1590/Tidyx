@@ -15,7 +15,12 @@
       "Read(./**/*.pfx)",
       "Read(./**/secrets/**)",
       "Edit(./**/secrets/**)",
-      "Edit(./.github/workflows/**)"
+      "Edit(./.github/workflows/**)",
+      "Read(node_modules/**)",
+      "Read(dist/**)",
+      "Read(build/**)",
+      "Read(*.lock)",
+      "Read(./.env*)"
     ]
   },
   "hooks": {
