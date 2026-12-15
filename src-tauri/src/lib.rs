@@ -99,7 +99,9 @@ pub fn run() {
             cmds::preview_allow,
             cmds::preview_text,
             cmds::diag_set,
+            cmds::diag_get,
             cmds::diag_export,
+            cmds::reveal_path,
         ])
         .run(tauri::generate_context!())
         .expect("error while running TidyX");

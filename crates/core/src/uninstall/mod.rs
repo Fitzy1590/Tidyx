@@ -52,6 +52,12 @@ pub fn parse_program(key: &str, strs: &HashMap<String, String>, dwords: &HashMap
     })
 }
 
+/// Arguments for `cmd.exe` that run the program's own uninstall command.
+pub fn uninstall_cmdline(p: &Program, quiet: bool) -> String {
+    let cmd = if quiet { p.quiet_uninstall_string.as_deref().unwrap_or(&p.uninstall_string) } else { &p.uninstall_string };
+    format!("/C \"{cmd}\"")
+}
+
 /// Fills in `size` for programs that did not record one, by measuring the install folder.
 pub fn fill_sizes(progs: &mut [Program]) {
     use rayon::prelude::*;
@@ -183,6 +189,13 @@ mod tests {
         let mut v = vec![mk(0), mk(7)];
         fill_sizes(&mut v);
         assert_eq!((v[0].size, v[1].size), (300, 7));
+    }
+
+    #[test]
+    fn uninstall_cmdline_wraps_command_and_prefers_quiet_only_when_asked() {
+        let p = Program { id: "k".into(), name: "n".into(), publisher: String::new(), version: String::new(), install_location: None, install_date: None, size: 0, uninstall_string: "\"C:\\a b\\u.exe\" /x".into(), quiet_uninstall_string: Some("u.exe /S".into()) };
+        assert_eq!(uninstall_cmdline(&p, false), "/C \"\"C:\\a b\\u.exe\" /x\"");
+        assert_eq!(uninstall_cmdline(&p, true), "/C \"u.exe /S\"");
     }
 
     #[test]
