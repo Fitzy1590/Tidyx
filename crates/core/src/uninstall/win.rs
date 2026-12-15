@@ -78,15 +78,14 @@ fn raw_hidden(cmd: &mut Command) -> &mut Command {
 /// Runs the program's own uninstaller and waits for it. Some uninstallers hand off to a second process
 /// and return at once, so a clean exit does not prove the program is gone: the caller scans afterwards.
 pub fn run_uninstall(p: &Program, quiet: bool) -> Result<i32> {
-    let cmd = if quiet { p.quiet_uninstall_string.as_deref().unwrap_or(&p.uninstall_string) } else { &p.uninstall_string };
-    let st = Command::new("cmd").raw_arg(format!("/C \"{cmd}\"")).status().map_err(|e| {
-        if e.raw_os_error() == Some(740) {
-            AppError::new("elevation", "This uninstaller needs administrator rights. Start TidyX as administrator and try again.")
-        } else {
-            AppError::new("io", e.to_string())
-        }
-    })?;
-    Ok(st.code().unwrap_or(-1))
+    let args = super::uninstall_cmdline(p, quiet);
+    match Command::new("cmd").raw_arg(&args).status() {
+        Ok(st) => Ok(st.code().unwrap_or(-1)),
+        // ERROR_ELEVATION_REQUIRED: the uninstaller's manifest demands admin, which CreateProcess cannot grant.
+        // Retry through the Windows prompt, with the installer's window visible.
+        Err(e) if e.raw_os_error() == Some(740) => shell_runas(Path::new("cmd.exe"), &args, true),
+        Err(e) => Err(AppError::new("io", e.to_string())),
+    }
 }
 
 /// Creates a System Restore point. Needs administrator rights and System Protection turned on.
@@ -125,6 +124,10 @@ pub fn delete_registry_key(key: &str, backup_dir: &Path) -> Result<()> {
 /// Starts `exe args` with the Windows administrator prompt and waits for it. Returns its exit code.
 /// Declining the prompt is an `cancelled` error. The window stays hidden.
 pub fn launch_elevated(exe: &Path, args: &str) -> Result<i32> {
+    shell_runas(exe, args, false)
+}
+
+fn shell_runas(exe: &Path, args: &str, show: bool) -> Result<i32> {
     use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_CANCELLED};
     use windows_sys::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject, INFINITE};
     use windows_sys::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
@@ -137,7 +140,7 @@ pub fn launch_elevated(exe: &Path, args: &str) -> Result<i32> {
     info.lpVerb = verb.as_ptr();
     info.lpFile = file.as_ptr();
     info.lpParameters = params.as_ptr();
-    info.nShow = 0; // SW_HIDE
+    info.nShow = i32::from(show); // SW_HIDE (0) or SW_SHOWNORMAL (1)
     // SAFETY: `info` is fully initialised above.
     if unsafe { ShellExecuteExW(&mut info) } == 0 {
         // SAFETY: plain thread-local error read.

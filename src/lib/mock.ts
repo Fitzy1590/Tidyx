@@ -216,7 +216,9 @@ export async function mockCall(cmd: string, a: Record<string, unknown>): Promise
     case "preview_allow": return null;
     case "preview_text": return `// ${a.path}\nuse std::fs;\n\npub fn list_dir(path: &str) -> std::io::Result<Vec<String>> {\n    Ok(fs::read_dir(path)?.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())\n}\n`;
     case "diag_set": return null;
-    case "diag_export": return "TidyX diagnostic package\napp: TidyX 0.1.0 (mock)\n";
+    case "diag_get": return false;
+    case "diag_export": return "C:\\Users\\you\\Downloads\\tidyx-diagnostics-0.txt";
+    case "reveal_path": return null;
     default: throw { code: "mock", message: `mock: unknown command ${cmd}` };
   }
 }

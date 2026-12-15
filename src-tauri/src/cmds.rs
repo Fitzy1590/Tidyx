@@ -837,8 +837,38 @@ pub fn diag_set(state: State<'_, AppState>, on: bool) {
     state.diag.set_enabled(on);
 }
 
+/// Current state, so the UI can show it after the view is remounted.
 #[tauri::command]
-pub fn diag_export(state: State<'_, AppState>, settings: serde_json::Value) -> String {
+pub fn diag_get(state: State<'_, AppState>) -> bool {
+    state.diag.enabled()
+}
+
+/// Writes the redacted report to the user's Downloads folder (home when there is none) and returns the full path.
+#[tauri::command]
+pub fn diag_export(state: State<'_, AppState>, settings: serde_json::Value) -> Result<String> {
     let os = format!("{} {}", std::env::consts::OS, std::env::consts::ARCH);
-    state.diag.export(&[("app", "TidyX 0.1.0"), ("os", &os)], &settings)
+    let text = state.diag.export(&[("app", concat!("TidyX ", env!("CARGO_PKG_VERSION"))), ("os", &os)], &settings);
+    let home = PathBuf::from(home_dir());
+    let dir = if home.join("Downloads").is_dir() { home.join("Downloads") } else { home };
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let file = dir.join(format!("tidyx-diagnostics-{stamp}.txt"));
+    std::fs::write(&file, text)?;
+    Ok(file.to_string_lossy().into_owned())
+}
+
+/// Shows a file selected in Explorer (Windows) or opens its folder elsewhere.
+#[tauri::command]
+pub fn reveal_path(path: String) -> Result<()> {
+    let p = Path::new(&path);
+    if !p.exists() {
+        return Err(AppError::new("not_found", "file no longer exists").at(p));
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("explorer").raw_arg(format!("/select,\"{path}\"")).spawn()?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    open_path(p.parent().unwrap_or(p).to_string_lossy().into_owned())
 }

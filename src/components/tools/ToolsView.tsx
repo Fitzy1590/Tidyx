@@ -28,6 +28,7 @@ export default function ToolsView() {
   const [report, setReport] = useState<DiskReport | null>(null);
   const [busy, setBusy] = useState(false);
   const [diag, setDiag] = useState(false);
+  const [exported, setExported] = useState("");
 
   const guard = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -41,6 +42,9 @@ export default function ToolsView() {
       setVol(v[0]?.path ?? "");
     });
   }, [tool, vols.length]);
+  useEffect(() => {
+    void call<boolean>("diag_get").then(setDiag).catch(() => {});
+  }, []);
   const pickVol = (p: string) => {
     setVol(p);
     setReport(null);
@@ -154,13 +158,12 @@ export default function ToolsView() {
           </div>
           <div className="actions" style={{ justifyContent: "flex-start" }}>
             <button className="btn" onClick={() => guard(async () => {
-              const text = await call<string>("diag_export", { settings: {} });
-              const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-              const a = Object.assign(document.createElement("a"), { href: url, download: `tidyx-diagnostics-${Date.now()}.txt` });
-              a.click();
-              URL.revokeObjectURL(url);
+              setExported(await call<string>("diag_export", { settings: {} }));
             })}>Export diagnostic package</button>
           </div>
+          {exported && (
+            <p className="hint">Saved to <span className="mono">{exported}</span> <button className="btn" onClick={() => guard(async () => { await call("reveal_path", { path: exported }); })}>Show in folder</button></p>
+          )}
           <p className="hint">Tokens, pairing codes and cookies are replaced with [REDACTED] before export.</p>
         </div>
       )}
