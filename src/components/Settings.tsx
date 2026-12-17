@@ -6,6 +6,9 @@ const THEMES: { id: Theme; label: string }[] = [
   { id: "glass", label: "Glass" },
   { id: "mica", label: "Mica" },
   { id: "neu", label: "Soft" },
+  { id: "obsidian", label: "Obsidian Glass" },
+  { id: "nordic", label: "Nordic Slate" },
+  { id: "linear", label: "Linear Dark" },
 ];
 
 function Switch({ on, label, hint, onChange }: { on: boolean; label: string; hint?: string; onChange: (v: boolean) => void }) {
@@ -42,7 +45,7 @@ export function SettingsModal() {
           <label className="label" htmlFor="uis">Interface scale: {uiScale}%</label>
           <input id="uis" type="range" min={80} max={150} step={10} value={uiScale} onChange={(e) => set({ uiScale: Number(e.target.value) })} style={{ width: "100%", minHeight: 44 }} />
         </div>
-        <div className="seg" role="radiogroup" aria-label="Theme" style={{ width: "fit-content" }}>
+        <div className="seg" role="radiogroup" aria-label="Theme" style={{ width: "fit-content", flexWrap: "wrap", maxWidth: "100%" }}>
           {THEMES.map((t) => (
             <button key={t.id} role="radio" aria-checked={theme === t.id} className={theme === t.id ? "on" : ""} onClick={() => setTheme(t.id)}>{t.label}</button>
           ))}
