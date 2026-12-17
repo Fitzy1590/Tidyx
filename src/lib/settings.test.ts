@@ -44,3 +44,15 @@ it("clamps UI scale to 80-150", async () => {
   useSettings.getState().set({ uiScale: 10 });
   expect(useSettings.getState().uiScale).toBe(80);
 });
+
+it("theme defaults to glass and persists", async () => {
+  const a = await import("./ui");
+  expect(a.useUI.getState().theme).toBe("glass");
+  a.useUI.getState().setTheme("linear");
+  vi.resetModules();
+  const b = await import("./ui");
+  expect(b.useUI.getState().theme).toBe("linear");
+  localStorage.setItem("tidyx.theme.v1", "bogus");
+  vi.resetModules();
+  expect((await import("./ui")).useUI.getState().theme).toBe("glass");
+});

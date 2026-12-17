@@ -18,6 +18,40 @@ body[data-theme="neu"]{
   --hover:rgba(255,255,255,.03); --sel:rgba(0,242,254,.08);
   --shadow:6px 6px 14px #0D1117,-6px -6px 14px #1D2430; --backdrop:none;
 }
+/* Obsidian Glass: teal glow, glass cards. */
+body[data-theme="obsidian"]{
+  --bg:#060C11; --panel:rgba(12,24,32,.72); --panel-2:rgba(12,24,32,.5); --line:rgba(0,242,254,.13); --blur:24px;
+  --hover:rgba(0,242,254,.06); --sel:rgba(0,242,254,.14); --sel-line:rgba(0,242,254,.55); --r1:8px; --r2:12px; --r3:14px;
+  --backdrop:radial-gradient(900px 500px at 85% -10%,rgba(0,242,254,.10),transparent 60%),radial-gradient(700px 500px at -10% 110%,rgba(16,185,129,.08),transparent 60%);
+  --shadow:0 0 0 1px rgba(0,242,254,.05),0 8px 28px rgba(0,0,0,.45);
+}
+body[data-theme="obsidian"] .pane.focus,body[data-theme="obsidian"] .pane{border-color:rgba(0,242,254,.35);box-shadow:0 0 22px rgba(0,242,254,.10),inset 0 0 0 1px rgba(0,242,254,.06)}
+body[data-theme="obsidian"] .cell{background:var(--panel-2);border:1px solid var(--line);border-radius:var(--r2)}
+body[data-theme="obsidian"] .cell.sel{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal),0 0 18px rgba(0,242,254,.28)}
+body[data-theme="obsidian"] .dockpv .ql{border-left:1px solid rgba(0,242,254,.35);box-shadow:-8px 0 28px rgba(0,242,254,.08)}
+/* Nordic Slate: Windows 11 slate-blue list. */
+body[data-theme="nordic"]{
+  --bg:#1D2330; --panel:rgba(255,255,255,.045); --panel-2:rgba(255,255,255,.03); --line:rgba(255,255,255,.09); --blur:28px;
+  --hover:rgba(255,255,255,.05); --sel:rgba(138,160,196,.20); --sel-line:rgba(138,160,196,.0);
+  --teal:#8FB3E8; --accent:#8FB3E8; --accent-ink:#0F1726; --r1:4px; --r2:6px; --r3:8px;
+  --t1:#E8ECF4; --t2:#A3ACBD; --t3:#76809A;
+  --backdrop:linear-gradient(160deg,#242c3b 0%,#1b202c 60%,#1d2230 100%);
+}
+body[data-theme="nordic"] .row{height:44px!important}
+body[data-theme="nordic"] .row.sel{border-radius:var(--r2);box-shadow:inset 3px 0 0 var(--teal)}
+body[data-theme="nordic"] .node.on{box-shadow:inset 3px 0 0 var(--teal)}
+body[data-theme="nordic"] .phead{height:40px;font-size:13px;color:var(--t2)}
+body[data-theme="nordic"] .side{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02))}
+/* Linear Dark: near-black, quiet, keyboard-first. */
+body[data-theme="linear"]{
+  --bg:#0A0A0B; --panel:#101012; --panel-2:#0E0E10; --line:rgba(255,255,255,.07); --blur:0px;
+  --hover:rgba(255,255,255,.04); --sel:rgba(255,255,255,.07); --sel-line:rgba(255,255,255,.10);
+  --teal:#E6E6EA; --accent:#E6E6EA; --accent-ink:#0A0A0B; --r1:6px; --r2:8px; --r3:10px;
+  --t1:#EDEDEF; --t2:#8E8E96; --t3:#5E5E66; --backdrop:none; --shadow:none;
+}
+body[data-theme="linear"] .row.sel,body[data-theme="linear"] .node.on{box-shadow:none}
+body[data-theme="linear"] .search{border:1px solid var(--line);position:relative;min-width:260px}
+body[data-theme="linear"] .ctx .kb,body[data-theme="linear"] .hint kbd{border:1px solid var(--line);border-radius:5px;padding:1px 6px;background:rgba(255,255,255,.04);color:var(--t2)}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 body{background:var(--bg);background-image:var(--backdrop);color:var(--t1);font:14px/1.45 var(--f-ui);overflow:hidden;-webkit-font-smoothing:antialiased;font-variant-numeric:normal;letter-spacing:.005em}

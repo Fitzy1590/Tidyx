@@ -1,7 +1,18 @@
 import { create } from "zustand";
 
 export type View = "explorer" | "remote" | "disk" | "cleaner" | "programs" | "tools";
-export type Theme = "glass" | "mica" | "neu";
+export type Theme = "glass" | "mica" | "neu" | "obsidian" | "nordic" | "linear";
+export const THEME_IDS: Theme[] = ["glass", "mica", "neu", "obsidian", "nordic", "linear"];
+const THEME_KEY = "tidyx.theme.v1";
+/** Saved theme, or the default look. */
+export function loadTheme(): Theme {
+  try {
+    const t = localStorage.getItem(THEME_KEY) as Theme | null;
+    return t && THEME_IDS.includes(t) ? t : "glass";
+  } catch {
+    return "glass";
+  }
+}
 
 export interface Clip {
   paths: string[];
@@ -71,7 +82,7 @@ let toastId = 0;
 
 export const useUI = create<UI>((set, get) => ({
   view: "explorer",
-  theme: "glass",
+  theme: loadTheme(),
   toast: null,
   dialog: null,
   clip: null,
@@ -87,7 +98,14 @@ export const useUI = create<UI>((set, get) => ({
   addrEdit: 0,
   newFolderReq: 0,
   setView: (view) => set({ view }),
-  setTheme: (theme) => set({ theme }),
+  setTheme: (theme) => {
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      /* storage unavailable */
+    }
+    set({ theme });
+  },
   say: (msg, error, action) => {
     const id = ++toastId;
     set({ toast: { msg, error, id, action } });

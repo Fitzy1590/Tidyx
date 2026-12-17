@@ -143,3 +143,7 @@ Verified: `cargo test` (core), `npm test`, `npm run typecheck` on Linux; UI chec
 - [x] P4 UI scale 80-150% (CSS zoom, clamped, tested)
 - [~] P3 only "Open in Windows Explorer" in the folder menu. Default folder handler NOT built (registry, Windows-only, needs your sign-off on design)
 - [x] New: Compress to ZIP… with chosen folder and name (core, 2 tests); Move to… with remembered destinations; shift + hold 1 s preview (files, images, video, folders list contents)
+
+## Themes (2026-12-17)
+- [x] Obsidian Glass, Nordic Slate, Linear Dark added as optional themes in Settings > Appearance; default stays Glass; choice persists (`tidyx.theme.v1`, tested). Visual direction from Luke's mocks, checked vs mock data in Chromium only; not seen on Windows
+- NOT built (mock elements): file tags column (tags were voted Skip), IOPS telemetry card, thumbnails in grid, "Ready" badges, command-palette search bar and inline row key hints (only quiet kbd badge styling)
