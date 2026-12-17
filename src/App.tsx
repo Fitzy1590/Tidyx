@@ -50,6 +50,11 @@ export function App() {
     document.body.dataset.theme = theme;
   }, [theme]);
 
+  const uiScale = useSettings((s) => s.uiScale);
+  useEffect(() => {
+    document.documentElement.style.zoom = String(uiScale / 100);
+  }, [uiScale]);
+
   useEffect(() => {
     if (useSettings.getState().autoUpdate) void checkForUpdate(false);
   }, []);

@@ -75,3 +75,17 @@ describe("tab store", () => {
     expect(loadTabs()).toBe(false);
   });
 });
+
+describe("per-folder view and sort", () => {
+  it("restores sort and view when returning to a folder", () => {
+    s().navigate("L", "C:\\Pics");
+    s().setSort("L", "size");
+    s().setView("L", "grid");
+    s().navigate("L", "C:\\Docs");
+    expect(activeTab(s()).sort.key).toBe("name");
+    expect(activeTab(s()).view).toBe("details");
+    s().goBack("L");
+    expect(activeTab(s()).sort.key).toBe("size");
+    expect(activeTab(s()).view).toBe("grid");
+  });
+});

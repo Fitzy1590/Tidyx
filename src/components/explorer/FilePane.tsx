@@ -31,6 +31,9 @@ export function readDrag(e: React.DragEvent): DragItem[] | null {
   }
 }
 
+const CELL_W = 112;
+const CELL_H = 104;
+
 export function sortEntries(list: Entry[], sort: { key: SortKey; asc: boolean }, sizeOf: (e: Entry) => number = (e) => e.size): Entry[] {
   const dir = sort.asc ? 1 : -1;
   const cmp = (a: Entry, b: Entry) =>
@@ -127,7 +130,19 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entries, filter, tab.sort, sizeTick, path]);
 
-  const v = useVirtualizer({ count: rows.length, getScrollElement: () => scroller.current, estimateSize: () => rowH, overscan: 12 });
+  const grid = (tab.view ?? "details") === "grid";
+  const [width, setWidth] = useState(800);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const cols = grid ? Math.max(1, Math.floor(width / CELL_W)) : 1;
+  const unit = grid ? CELL_H : rowH;
+  const v = useVirtualizer({ count: Math.ceil(rows.length / cols), getScrollElement: () => scroller.current, estimateSize: () => unit, overscan: 8 });
+  useEffect(() => v.measure(), [unit, v]);
 
   useLayoutEffect(() => {
     if (scroller.current) scroller.current.scrollTop = tab.scroll;
@@ -232,10 +247,12 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
       if (!rows[k]) return;
       anchor.current = k;
       setSel([rows[k].name]);
-      v.scrollToIndex(k);
+      v.scrollToIndex(Math.floor(k / cols));
     };
-    if (e.key === "ArrowDown") (e.preventDefault(), move(cur + 1));
-    else if (e.key === "ArrowUp") (e.preventDefault(), move(cur - 1));
+    if (e.key === "ArrowDown") (e.preventDefault(), move(cur + cols));
+    else if (e.key === "ArrowUp") (e.preventDefault(), move(cur - cols));
+    else if (grid && e.key === "ArrowRight") (e.preventDefault(), move(cur + 1));
+    else if (grid && e.key === "ArrowLeft") (e.preventDefault(), move(cur - 1));
     else if (e.key === "Home") (e.preventDefault(), move(0));
     else if (e.key === "End") (e.preventDefault(), move(rows.length - 1));
     else if (e.key === "Enter" && sel[0]) open(sel[0]);
@@ -252,7 +269,21 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
     else if (mod && e.key.toLowerCase() === "v") void doPaste();
   };
 
+  /** Shift + hold ~1 s on a row opens the preview. */
+  const hold = useRef<{ t?: number; fired: boolean }>({ fired: false });
+  const holdStart = (ev: React.MouseEvent, name: string) => {
+    hold.current.fired = false;
+    if (!ev.shiftKey || ev.button !== 0) return;
+    hold.current.t = window.setTimeout(() => {
+      hold.current.fired = true;
+      setSel([name]);
+      ui.getState().setQuicklook(true);
+    }, 1000);
+  };
+  const holdEnd = () => window.clearTimeout(hold.current.t);
+
   const onRowClick = (e: React.MouseEvent, i: number) => {
+    if (hold.current.fired) return void (hold.current.fired = false); // the hold already opened the preview
     st().setFocus(pane);
     const name = rows[i].name;
     if (e.ctrlKey || e.metaKey) setSel(selected.has(name) ? tab.selection.filter((n) => n !== name) : [...tab.selection, name]);
@@ -318,58 +349,18 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
     </button>
   );
 
-  const parent = parentPath(path);
-
-  return (
-    <div
-      className={`pane glass ${dual && focus === pane ? "focus" : ""}`}
-      onMouseDown={() => st().setFocus(pane)}
-      onDragOver={(e) => e.dataTransfer.types.includes(DRAG_MIME) && (e.preventDefault(), setDropOn("")) }
-      onDragLeave={() => setDropOn(null)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setDropOn(null);
-        const d = readDrag(e);
-        if (d?.length) void run(dropItems(d, path, e.shiftKey ? true : undefined));
-      }}
-    >
-      {dual && (
-        <div className="plabel">
-          <Icon name="folder" className="ic-folder" />
-          {path}
-        </div>
-      )}
-      <div className="phead" role="row">
-        <span />
-        {header("name", "Name")}
-        {header("size", "Size", "r")}
-        {header("modified", "Modified", "dt")}
-        <span className="kd r">Type</span>
-      </div>
-      <div className="vlist" ref={scroller} tabIndex={0} onKeyDown={onKey} onScroll={(e) => st().setScroll(pane, e.currentTarget.scrollTop)} onContextMenu={(e) => { if (!(e.target as HTMLElement).closest(".row")) { e.preventDefault(); setSel([]); setMenu({ x: e.clientX, y: e.clientY }); } }}>
-        {error ? (
-          <div className="empty">
-            <Icon name="alert" />
-            <p>Can’t open this folder</p>
-            <span className="muted">{/denied/i.test(error) ? "Windows keeps this folder private. TidyX is not running with administrator rights." : error}</span>
-            {parent && <button className="btn" onClick={() => st().navigate(pane, parent)}>Go up</button>}
-          </div>
-        ) : !loading && rows.length === 0 ? (
-          <div className="empty">
-            <p>{filter ? "No items match the filter" : "This folder is empty"}</p>
-          </div>
-        ) : (
-          <div className="vspacer" style={{ height: v.getTotalSize() }}>
-            {v.getVirtualItems().map((vi) => {
-              const e = rows[vi.index];
+  const cell = (e: Entry, index: number, start: number) => {
               const isSel = selected.has(e.name);
               return (
                 <div
                   key={e.name}
-                  className={`row ${isSel ? "sel" : ""} ${dropOn === e.name ? "drop" : ""}`}
-                  style={{ height: rowH, transform: `translateY(${vi.start}px)` }}
+                  className={`${grid ? "cell" : "row"} ${isSel ? "sel" : ""} ${dropOn === e.name ? "drop" : ""}`}
+                  style={grid ? undefined : { height: rowH, transform: `translateY(${start}px)` }}
                   draggable
-                  onClick={(ev) => onRowClick(ev, vi.index)}
+                  onMouseDown={(ev) => holdStart(ev, e.name)}
+                  onMouseUp={holdEnd}
+                  onMouseLeave={holdEnd}
+                  onClick={(ev) => onRowClick(ev, index)}
                   onDoubleClick={() => !singleClick && open(e)}
                   onContextMenu={(ev) => {
                     ev.preventDefault();
@@ -394,12 +385,65 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
                 >
                   <FileTypeIcon name={e.name} dir={e.is_dir} />
                   <span className="nm">{e.name}</span>
+                  {!grid && <>
                   <span className={`sz ${e.is_dir && !remote && !sizeCache.has(sizeKey(path, e)) ? "pending" : ""}`}>
                     {e.is_dir ? (remote ? "" : sizeCache.has(sizeKey(path, e)) ? fmtBytes(sizeCache.get(sizeKey(path, e))!) : "…") : fmtBytes(e.size)}
                   </span>
                   <span className="dt">{fmtDate(e.modified)}</span>
                   <span className={`kd ${kindClass(e.name, e.is_dir)}`}>{kindOf(e.name, e.is_dir)}</span>
+                  </>}
                 </div>
+              );
+  };
+
+  const parent = parentPath(path);
+
+  return (
+    <div
+      className={`pane glass ${dual && focus === pane ? "focus" : ""}`}
+      onMouseDown={() => st().setFocus(pane)}
+      onDragOver={(e) => e.dataTransfer.types.includes(DRAG_MIME) && (e.preventDefault(), setDropOn("")) }
+      onDragLeave={() => setDropOn(null)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDropOn(null);
+        const d = readDrag(e);
+        if (d?.length) void run(dropItems(d, path, e.shiftKey ? true : undefined));
+      }}
+    >
+      {dual && (
+        <div className="plabel">
+          <Icon name="folder" className="ic-folder" />
+          {path}
+        </div>
+      )}
+      {!grid && <div className="phead" role="row">
+        <span />
+        {header("name", "Name")}
+        {header("size", "Size", "r")}
+        {header("modified", "Modified", "dt")}
+        <span className="kd r">Type</span>
+      </div>}
+      <div className="vlist" ref={scroller} tabIndex={0} onKeyDown={onKey} onScroll={(e) => st().setScroll(pane, e.currentTarget.scrollTop)} onContextMenu={(e) => { if (!(e.target as HTMLElement).closest(".row")) { e.preventDefault(); setSel([]); setMenu({ x: e.clientX, y: e.clientY }); } }}>
+        {error ? (
+          <div className="empty">
+            <Icon name="alert" />
+            <p>Can’t open this folder</p>
+            <span className="muted">{/denied/i.test(error) ? "Windows keeps this folder private. TidyX is not running with administrator rights." : error}</span>
+            {parent && <button className="btn" onClick={() => st().navigate(pane, parent)}>Go up</button>}
+          </div>
+        ) : !loading && rows.length === 0 ? (
+          <div className="empty">
+            <p>{filter ? "No items match the filter" : "This folder is empty"}</p>
+          </div>
+        ) : (
+          <div className="vspacer" style={{ height: v.getTotalSize() }}>
+            {v.getVirtualItems().map((vi) => {
+              const cells = rows.slice(vi.index * cols, vi.index * cols + cols).map((e, c) => cell(e, vi.index * cols + c, vi.start));
+              return grid ? (
+                <div key={vi.index} className="grow-row" style={{ height: CELL_H, transform: `translateY(${vi.start}px)`, gridTemplateColumns: `repeat(${cols}, 1fr)` }}>{cells}</div>
+              ) : (
+                cells[0]
               );
             })}
           </div>

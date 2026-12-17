@@ -10,7 +10,8 @@ export function Toolbar({ filter, setFilter }: { filter: string; setFilter: (s: 
   const tab = useTabs((s) => paneTab(s, s.focus));
   const dual = useTabs((s) => s.dual);
   const focus = useTabs((s) => s.focus);
-  const { goBack, goForward, goUp, toggleDual } = useTabs.getState();
+  const { goBack, goForward, goUp, toggleDual, setView } = useTabs.getState();
+  const grid = tab.view === "grid";
   const bump = useUI((s) => s.bump);
   const marked = usePlaces((s) => s.bookmarks.includes(tab.path));
   const parent = parentPath(tab.path);
@@ -28,6 +29,7 @@ export function Toolbar({ filter, setFilter }: { filter: string; setFilter: (s: 
         <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter this folder" aria-label="Filter this folder" style={{ background: "none", border: 0, outline: 0, width: 160 }} />
       </label>
       <button className="iconbtn" aria-label="Refresh" title="Refresh" onClick={() => (clearSizeCache(), bump(), useUI.getState().say("Refreshed"))}><Icon name="refresh" /></button>
+      <button className={`iconbtn ${grid ? "on" : ""}`} aria-label="Icon grid view" aria-pressed={grid} title="Icon grid view" onClick={() => setView(focus, grid ? "details" : "grid")}><Icon name="grid" /></button>
       <button className={`iconbtn ${dual ? "on" : ""}`} aria-label="Dual pane" aria-pressed={dual} onClick={toggleDual}><Icon name="split" /></button>
     </div>
   );
