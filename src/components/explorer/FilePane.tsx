@@ -3,7 +3,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { activeTab, paneTab, useTabs, type Pane, type SortKey } from "../../lib/explorer/tabStore";
 import { dropItems, isRemote, listPath, paste, undoWithToast, type DragItem } from "../../lib/explorer/fsApi";
 import { pushUndo, undoDepth } from "../../lib/explorer/undo";
-import { call, errMessage } from "../../lib/ipc";
+import { call, errMessage, onEvent } from "../../lib/ipc";
 import { fmtBytes, fmtDate, joinPath, leafName, parentPath } from "../../lib/format";
 import { useUI } from "../../lib/ui";
 import { useSettings } from "../../lib/settings";
@@ -89,6 +89,18 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
       alive = false;
     };
   }, [path, refresh]);
+
+  // Live refresh: Rust watches this folder and says when it changed. Bursts are merged there.
+  useEffect(() => {
+    if (!path || isRemote(path)) return;
+    void call("watch_dir", { group: pane, path }).catch(() => {});
+    let off: (() => void) | undefined;
+    void onEvent<string>("fs://changed", (p) => p === path && ui.getState().bump()).then((f) => (off = f));
+    return () => {
+      off?.();
+      void call("watch_dir", { group: pane, path: "" }).catch(() => {});
+    };
+  }, [path, pane]);
 
   // Folder sizes: up to 3 walks at a time, in display order. Leaving the folder cancels them in Rust.
   const remotePath = isRemote(path);

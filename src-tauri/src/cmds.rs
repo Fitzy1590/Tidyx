@@ -105,6 +105,22 @@ pub async fn fs_conflicts(srcs: Vec<String>, dst: String) -> Result<Vec<String>>
     blocking(move || Ok(explorer::conflicts(&paths(&srcs), Path::new(&dst)))).await
 }
 
+/// Watches `path` for this pane group; an empty path stops the watch. Emits `fs://changed` with the path.
+#[tauri::command]
+pub fn watch_dir(app: AppHandle, state: State<'_, AppState>, group: String, path: String) {
+    let mut w = state.watchers.lock().unwrap();
+    w.remove(&group);
+    if path.is_empty() || path.contains("://") {
+        return;
+    }
+    let p = path.clone();
+    if let Ok(h) = explorer::watch(Path::new(&path), std::time::Duration::from_millis(250), move || {
+        let _ = app.emit("fs://changed", &p);
+    }) {
+        w.insert(group, h);
+    }
+}
+
 #[tauri::command]
 pub async fn fs_copy(app: AppHandle, srcs: Vec<String>, dst: String, policy_name: String) -> Result<Vec<(String, String)>> {
     blocking(move || {
