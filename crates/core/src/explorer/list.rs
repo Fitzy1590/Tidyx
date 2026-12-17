@@ -16,8 +16,9 @@ pub struct Entry {
 pub fn list_dir(path: &Path) -> Result<Vec<Entry>> {
     let mut out = Vec::new();
     for e in std::fs::read_dir(path)? {
-        let e = e?;
-        let m = e.metadata()?; // DirEntry::metadata does not follow symlinks
+        // One unreadable entry must not fail the whole folder.
+        let Ok(e) = e else { continue };
+        let Ok(m) = e.metadata() else { continue }; // DirEntry::metadata does not follow symlinks
         out.push(Entry {
             name: e.file_name().to_string_lossy().into_owned(),
             size: if m.is_dir() { 0 } else { m.len() },
@@ -67,7 +68,31 @@ mod tests {
     }
 
     #[test]
+    fn broken_entry_does_not_fail_folder() {
+        let d = tempfile::tempdir().unwrap();
+        fs::write(d.path().join("ok"), "x").unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink("/nonexistent/target", d.path().join("dangling")).unwrap();
+        let l = list_dir(d.path()).unwrap();
+        assert!(l.iter().any(|e| e.name == "ok"));
+    }
+
+    #[test]
     fn missing_dir_is_error() {
         assert!(list_dir(Path::new("/definitely/not/here")).is_err());
+    }
+
+    /// Run with `cargo test -p tidyx-core --release bench_100k -- --ignored --nocapture`. Linux timing only.
+    #[test]
+    #[ignore]
+    fn bench_100k() {
+        let d = tempfile::tempdir().unwrap();
+        for i in 0..100_000 {
+            fs::write(d.path().join(format!("file_{i:06}.txt")), "x").unwrap();
+        }
+        let t = std::time::Instant::now();
+        let l = list_dir(d.path()).unwrap();
+        eprintln!("list_dir 100k entries: {:?}", t.elapsed());
+        assert_eq!(l.len(), 100_000);
     }
 }

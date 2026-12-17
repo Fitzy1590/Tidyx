@@ -36,3 +36,11 @@ it("persists the update-on-launch choice", async () => {
   const b = await import("./settings");
   expect(b.useSettings.getState().autoUpdate).toBe(false);
 });
+
+it("clamps UI scale to 80-150", async () => {
+  const { useSettings } = await import("./settings");
+  useSettings.getState().set({ uiScale: 300 });
+  expect(useSettings.getState().uiScale).toBe(150);
+  useSettings.getState().set({ uiScale: 10 });
+  expect(useSettings.getState().uiScale).toBe(80);
+});

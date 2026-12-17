@@ -23,6 +23,8 @@ pub struct AppState {
     pub leftovers: Mutex<HashMap<String, Leftover>>,
     pub search: Arc<SearchIndex>,
     pub diag: Diag,
+    /// One folder watcher per pane group. Replaced on every navigation, dropped to stop.
+    pub watchers: Mutex<HashMap<String, tidyx_core::explorer::Watch>>,
 }
 
 pub fn run() {
@@ -44,6 +46,7 @@ pub fn run() {
             leftovers: Default::default(),
             search: Default::default(),
             diag: Diag::new(2000),
+            watchers: Default::default(),
         })
         .invoke_handler(tauri::generate_handler![
             cmds::home_dir,
@@ -77,6 +80,10 @@ pub fn run() {
             cmds::leftovers_delete_elevated,
             cmds::archive_list,
             cmds::archive_extract,
+            cmds::archive_compress,
+            cmds::fs_conflicts,
+            cmds::watch_dir,
+            cmds::fs_restore,
             cmds::recent_dests,
             cmds::cleaner_targets,
             cmds::cleaner_scan,

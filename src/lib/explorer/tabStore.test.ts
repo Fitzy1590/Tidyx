@@ -75,3 +75,33 @@ describe("tab store", () => {
     expect(loadTabs()).toBe(false);
   });
 });
+
+describe("per-folder view and sort", () => {
+  it("restores sort and view when returning to a folder", () => {
+    s().navigate("L", "C:\\Pics");
+    s().setSort("L", "size");
+    s().setView("L", "grid");
+    s().navigate("L", "C:\\Docs");
+    expect(activeTab(s()).sort.key).toBe("name");
+    expect(activeTab(s()).view).toBe("details");
+    s().goBack("L");
+    expect(activeTab(s()).sort.key).toBe("size");
+    expect(activeTab(s()).view).toBe("grid");
+  });
+});
+
+describe("synced dual pane", () => {
+  it("moves both panes on subfolder open, up, back", () => {
+    s().navigate("L", "C:\\A");
+    s().toggleDual();
+    s().navigate("R", "D:\\B");
+    s().setSync(true);
+    s().navigate("L", "C:\\A\\x");
+    expect(s().right.path).toBe("D:\\B\\x");
+    s().goUp("L");
+    expect(activeTab(s()).path).toBe("C:\\A");
+    expect(s().right.path).toBe("D:\\B");
+    s().goBack("L");
+    expect(s().right.path).toBe("D:\\B\\x");
+  });
+});

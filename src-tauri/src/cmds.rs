@@ -99,6 +99,28 @@ pub async fn list_dir(path: String) -> Result<Vec<Entry>> {
     .await
 }
 
+/// Names that would collide if `srcs` went into `dst`.
+#[tauri::command]
+pub async fn fs_conflicts(srcs: Vec<String>, dst: String) -> Result<Vec<String>> {
+    blocking(move || Ok(explorer::conflicts(&paths(&srcs), Path::new(&dst)))).await
+}
+
+/// Watches `path` for this pane group; an empty path stops the watch. Emits `fs://changed` with the path.
+#[tauri::command]
+pub fn watch_dir(app: AppHandle, state: State<'_, AppState>, group: String, path: String) {
+    let mut w = state.watchers.lock().unwrap();
+    w.remove(&group);
+    if path.is_empty() || path.contains("://") {
+        return;
+    }
+    let p = path.clone();
+    if let Ok(h) = explorer::watch(Path::new(&path), std::time::Duration::from_millis(250), move || {
+        let _ = app.emit("fs://changed", &p);
+    }) {
+        w.insert(group, h);
+    }
+}
+
 #[tauri::command]
 pub async fn fs_copy(app: AppHandle, srcs: Vec<String>, dst: String, policy_name: String) -> Result<Vec<(String, String)>> {
     blocking(move || {
@@ -179,8 +201,20 @@ pub async fn fs_create(app: AppHandle, dir: String, name: String, is_dir: bool) 
 pub async fn fs_trash(app: AppHandle, items: Vec<String>) -> Result<()> {
     blocking(move || {
         let ps = paths(&items);
-        let r = ps.iter().try_for_each(|p| explorer::trash(p));
+        let r = explorer::trash_many(&ps);
         log_op(&app, "trash", &ps, r.is_ok());
+        r
+    })
+    .await
+}
+
+/// Undo of a Recycle Bin delete: puts the items back where they were.
+#[tauri::command]
+pub async fn fs_restore(app: AppHandle, items: Vec<String>) -> Result<usize> {
+    blocking(move || {
+        let ps = paths(&items);
+        let r = explorer::restore_trashed(&ps);
+        log_op(&app, "restore", &ps, r.is_ok());
         r
     })
     .await
@@ -544,6 +578,15 @@ pub async fn archive_extract(app: AppHandle, path: String, base: String, mode: S
             let _ = std::fs::write(f, serde_json::to_string(&r).unwrap_or_default());
         }
         Ok(ExtractResult { dest: dest.to_string_lossy().into_owned(), report })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn archive_compress(srcs: Vec<String>, dest: String, name: String) -> Result<ExtractResult> {
+    blocking(move || {
+        let (zip, report) = archive::compress_zip(&paths(&srcs), Path::new(&dest), &name)?;
+        Ok(ExtractResult { dest: zip.to_string_lossy().into_owned(), report })
     })
     .await
 }

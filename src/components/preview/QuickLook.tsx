@@ -5,6 +5,7 @@ import { call, errMessage, inTauri } from "../../lib/ipc";
 import { fmtBytes, fmtDate, joinPath } from "../../lib/format";
 import { isRemote } from "../../lib/explorer/fsApi";
 import { useUI } from "../../lib/ui";
+import { useSettings } from "../../lib/settings";
 import type { Entry } from "../../lib/types";
 import { Icon, extOf, isAudio, isCode, isImage, isText, isVideo } from "../Icon";
 
@@ -26,19 +27,22 @@ export function mdToHtml(src: string): string {
 }
 
 export function QuickLook() {
-  const open = useUI((s) => s.quicklook);
+  const popup = useUI((s) => s.quicklook);
+  const docked = useSettings((s) => s.dockPreview);
+  const open = popup || docked;
   const set = useUI((s) => s.setQuicklook);
   const tab = useTabs((s) => paneTab(s, s.focus));
   const [entry, setEntry] = useState<Entry | null>(null);
   const [text, setText] = useState<string | null>(null);
   const [src, setSrc] = useState<string | null>(null);
+  const [kids, setKids] = useState<Entry[] | null>(null);
   const [err, setErr] = useState("");
   const name = tab.selection[tab.selection.length - 1];
   const path = name ? joinPath(tab.path, name) : "";
 
   useEffect(() => {
     if (!open || !name) return;
-    setText(null); setSrc(null); setErr(""); setEntry(null);
+    setText(null); setSrc(null); setErr(""); setEntry(null); setKids(null);
     if (isRemote(tab.path)) return setErr("Preview for device files is not available yet");
     let alive = true;
     (async () => {
@@ -47,6 +51,7 @@ export function QuickLook() {
         const e = l.find((x) => x.name === name) ?? null;
         if (!alive) return;
         setEntry(e);
+        if (e?.is_dir) { const k = await call<Entry[]>("list_dir", { path }); if (alive) setKids(k); }
         if (!e || e.is_dir) return;
         if (isImage(name) || isVideo(name) || isAudio(name) || extOf(name) === "pdf") {
           await call("preview_allow", { path });
@@ -69,10 +74,15 @@ export function QuickLook() {
     return () => removeEventListener("keydown", k);
   }, [open, set]);
 
+  useEffect(() => {
+    document.body.classList.toggle("dock-preview", docked && !popup && !!name);
+    return () => document.body.classList.remove("dock-preview");
+  }, [docked, popup, name]);
+
   if (!open || !name) return null;
   const ext = extOf(name);
   return (
-    <div className="scrim on" onMouseDown={(e) => e.target === e.currentTarget && set(false)}>
+    <div className={popup ? "scrim on" : "dockpv"} onMouseDown={(e) => popup && e.target === e.currentTarget && set(false)}>
       <div className="ql glass" role="dialog" aria-modal="true" aria-label={`Preview ${name}`}>
         <div className="qlh">
           <span className="nm mono">{name}</span>
@@ -86,7 +96,13 @@ export function QuickLook() {
             : src && ext === "pdf" ? <Suspense fallback={<p className="muted">Loading preview</p>}><PdfView src={src} /></Suspense>
             : text != null && ext === "md" ? <div className="md" dangerouslySetInnerHTML={{ __html: mdToHtml(text) }} />
             : text != null ? <pre aria-label={isCode(name) ? "Source" : "Text"}>{text}</pre>
-            : entry?.is_dir ? <p className="muted">Folder</p>
+            : entry?.is_dir ? (
+              <div className="mono" style={{ width: "100%", overflow: "auto", maxHeight: "100%" }}>
+                <p className="muted">{kids ? `${kids.length} item${kids.length === 1 ? "" : "s"}` : "Folder"}</p>
+                {kids?.slice(0, 40).map((k) => <div key={k.name}>{k.is_dir ? "▸ " : "  "}{k.name}</div>)}
+                {kids && kids.length > 40 && <p className="faint">and {kids.length - 40} more</p>}
+              </div>
+            )
             : <p className="muted">No preview for this file type</p>}
         </div>
         <div className="qlf">

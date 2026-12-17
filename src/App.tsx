@@ -15,6 +15,9 @@ import { TabBar } from "./components/explorer/TabBar";
 import { Toolbar } from "./components/explorer/Toolbar";
 import { DialogHost, PropsModal, Toast } from "./components/Overlays";
 import { ExtractModal } from "./components/archive/ExtractModal";
+import { ShelfBar } from "./components/explorer/ShelfBar";
+import { DestModal } from "./components/archive/DestModal";
+import { ConflictModal } from "./components/explorer/ConflictModal";
 import { QuickLook } from "./components/preview/QuickLook";
 import { SearchPalette } from "./components/search/SearchPalette";
 import { SettingsModal } from "./components/Settings";
@@ -48,6 +51,11 @@ export function App() {
   useEffect(() => {
     document.body.dataset.theme = theme;
   }, [theme]);
+
+  const uiScale = useSettings((s) => s.uiScale);
+  useEffect(() => {
+    document.documentElement.style.zoom = String(uiScale / 100);
+  }, [uiScale]);
 
   useEffect(() => {
     if (useSettings.getState().autoUpdate) void checkForUpdate(false);
@@ -122,6 +130,7 @@ export function App() {
               <FilePane pane="L" filter={filter} />
               {dual && <FilePane pane="R" filter={filter} />}
             </div>
+            <ShelfBar />
           </>
         ) : (
           <Suspense fallback={<div className="view on"><p className="muted">Loading…</p></div>}>
@@ -152,6 +161,8 @@ export function App() {
       <QuickLook />
       <SearchPalette />
       <ExtractModal />
+      <DestModal />
+      <ConflictModal />
       <PropsModal />
       <SettingsModal />
       <DialogHost />
