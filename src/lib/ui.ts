@@ -33,6 +33,8 @@ interface UI {
   quicklook: boolean;
   extract: { path: string; size: number } | null;
   /** Destination picker for Compress to… and Move to…. */
+  /** Pending name-clash question; `answer` settles the promise in fsApi. */
+  conflict: { names: string[]; answer: (p: "overwrite" | "skip" | "rename" | null) => void } | null;
   dest: { kind: "zip" | "move"; paths: string[]; from: string } | null;
   props: string | null;
   refresh: number;
@@ -53,6 +55,7 @@ interface UI {
   setQuicklook: (b: boolean) => void;
   setExtract: (e: UI["extract"]) => void;
   setDest: (d: UI["dest"]) => void;
+  setConflict: (c: UI["conflict"]) => void;
   setProps: (p: string | null) => void;
   bump: () => void;
   setSettingsOpen: (b: boolean) => void;
@@ -71,6 +74,7 @@ export const useUI = create<UI>((set, get) => ({
   quicklook: false,
   extract: null,
   dest: null,
+  conflict: null,
   props: null,
   refresh: 0,
   settingsOpen: false,
@@ -91,6 +95,7 @@ export const useUI = create<UI>((set, get) => ({
   setQuicklook: (quicklook) => set({ quicklook }),
   setExtract: (extract) => set({ extract }),
   setDest: (dest) => set({ dest }),
+  setConflict: (conflict) => set({ conflict }),
   setProps: (props) => set({ props }),
   bump: () => set((s) => ({ refresh: s.refresh + 1 })),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),

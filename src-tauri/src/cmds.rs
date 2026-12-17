@@ -99,6 +99,12 @@ pub async fn list_dir(path: String) -> Result<Vec<Entry>> {
     .await
 }
 
+/// Names that would collide if `srcs` went into `dst`.
+#[tauri::command]
+pub async fn fs_conflicts(srcs: Vec<String>, dst: String) -> Result<Vec<String>> {
+    blocking(move || Ok(explorer::conflicts(&paths(&srcs), Path::new(&dst)))).await
+}
+
 #[tauri::command]
 pub async fn fs_copy(app: AppHandle, srcs: Vec<String>, dst: String, policy_name: String) -> Result<Vec<(String, String)>> {
     blocking(move || {
@@ -179,7 +185,7 @@ pub async fn fs_create(app: AppHandle, dir: String, name: String, is_dir: bool) 
 pub async fn fs_trash(app: AppHandle, items: Vec<String>) -> Result<()> {
     blocking(move || {
         let ps = paths(&items);
-        let r = ps.iter().try_for_each(|p| explorer::trash(p));
+        let r = explorer::trash_many(&ps);
         log_op(&app, "trash", &ps, r.is_ok());
         r
     })

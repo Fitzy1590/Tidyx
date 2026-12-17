@@ -37,7 +37,12 @@ export async function dropItems(items: DragItem[], destDir: string, forceMove?: 
   let done = 0;
   if (!srcRemote && !dstRemote) {
     const move = forceMove ?? sameVolume(items[0].path, destDir);
-    const pairs = await call<[string, string][]>(move ? "fs_move" : "fs_copy", { srcs: items.map((i) => i.path), dst: destDir, policy_name: "rename" });
+    const srcs = items.map((i) => i.path);
+    const clash = await call<string[]>("fs_conflicts", { srcs, dst: destDir });
+    let policy: "overwrite" | "skip" | "rename" | null = "rename";
+    if (clash.length) policy = await new Promise((answer) => ui.setConflict({ names: clash, answer }));
+    if (!policy) return "Cancelled";
+    const pairs = await call<[string, string][]>(move ? "fs_move" : "fs_copy", { srcs, dst: destDir, policy_name: policy });
     done = pairs.length;
     const what = `${done} item${done === 1 ? "" : "s"}`;
     if (done)

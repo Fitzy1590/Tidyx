@@ -29,6 +29,17 @@ fn resolve(dir: &Path, name: &std::ffi::OsStr, policy: Conflict) -> Option<PathB
     }
 }
 
+/// Names from `srcs` that already exist in `dst_dir`. Items already inside `dst_dir` are left out:
+/// copying one onto itself is a duplicate, which always gets a new name.
+pub fn conflicts(srcs: &[PathBuf], dst_dir: &Path) -> Vec<String> {
+    srcs.iter()
+        .filter(|s| s.parent() != Some(dst_dir))
+        .filter_map(|s| s.file_name())
+        .filter(|n| dst_dir.join(n).symlink_metadata().is_ok())
+        .map(|n| n.to_string_lossy().into_owned())
+        .collect()
+}
+
 fn copy_tree(src: &Path, dst: &Path) -> Result<()> {
     let m = fs::symlink_metadata(src)?;
     if m.file_type().is_symlink() {
@@ -139,6 +150,14 @@ pub fn delete_permanent(path: &Path) -> Result<()> {
 
 pub fn trash(path: &Path) -> Result<()> {
     trash::delete(path).map_err(|e| AppError::new("trash", e.to_string()).at(path))
+}
+
+/// Sends many items to the Recycle Bin in one shell call (one batch, not one call per item).
+pub fn trash_many(paths: &[PathBuf]) -> Result<()> {
+    if paths.is_empty() {
+        return Ok(());
+    }
+    trash::delete_all(paths).map_err(|e| AppError::new("trash", e.to_string()))
 }
 
 #[derive(Debug, Serialize)]
@@ -316,5 +335,19 @@ mod tests {
         journal(&j, "delete", &[Path::new("/x")], true).unwrap();
         journal(&j, "move", &[Path::new("/y")], false).unwrap();
         assert_eq!(fs::read_to_string(&j).unwrap().lines().count(), 2);
+    }
+
+    #[test]
+    fn conflicts_lists_existing_names_only() {
+        let d = tempfile::tempdir().unwrap();
+        let (a, b) = (d.path().join("a"), d.path().join("b"));
+        fs::create_dir_all(&a).unwrap();
+        fs::create_dir_all(&b).unwrap();
+        fs::write(a.join("x.txt"), "1").unwrap();
+        fs::write(a.join("y.txt"), "1").unwrap();
+        fs::write(b.join("x.txt"), "2").unwrap();
+        let srcs = [a.join("x.txt"), a.join("y.txt")];
+        assert_eq!(conflicts(&srcs, &b), ["x.txt"]);
+        assert!(conflicts(&srcs, &a).is_empty()); // same folder: duplicate, not a conflict
     }
 }

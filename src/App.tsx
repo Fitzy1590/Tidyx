@@ -16,6 +16,7 @@ import { Toolbar } from "./components/explorer/Toolbar";
 import { DialogHost, PropsModal, Toast } from "./components/Overlays";
 import { ExtractModal } from "./components/archive/ExtractModal";
 import { DestModal } from "./components/archive/DestModal";
+import { ConflictModal } from "./components/explorer/ConflictModal";
 import { QuickLook } from "./components/preview/QuickLook";
 import { SearchPalette } from "./components/search/SearchPalette";
 import { SettingsModal } from "./components/Settings";
@@ -159,6 +160,7 @@ export function App() {
       <SearchPalette />
       <ExtractModal />
       <DestModal />
+      <ConflictModal />
       <PropsModal />
       <SettingsModal />
       <DialogHost />

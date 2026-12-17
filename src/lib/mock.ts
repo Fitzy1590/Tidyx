@@ -165,6 +165,7 @@ export async function mockCall(cmd: string, a: Record<string, unknown>): Promise
     case "archive_list": return { format: "SevenZ", items: ["DCIM/a.jpg", "DCIM/b.jpg", "notes.txt"].map((p, i) => ({ path: p, size: 2e6 + i, is_dir: false })), total_bytes: 4e6 };
     case "archive_extract": emit("transfer://progress", { file: String(a.path), bytes_done: 1, bytes_total: 1, bytes_per_sec: 1e8 }); return { dest: `${a.base}\\out`, report: { files: 3, bytes: 4e6, skipped_links: 0 } };
     case "archive_compress": return { dest: `${a.dest}\\${a.name}.zip`, report: { files: 3, bytes: 4e6, skipped_links: 0 } };
+    case "fs_conflicts": return [];
     case "recent_dests": return ["C:\\Users\\fitz\\Downloads", "D:\\Media\\Movies", "D:\\Backups\\2026"];
     case "cleaner_targets": return cleaner.map(({ bytes: _b, files: _f, ...t }) => t);
     case "cleaner_scan": return cleaner.filter((c) => (a.ids as string[]).includes(c.id)).map((c) => [c.id, "blocked" in c ? 0 : c.bytes, c.files, "blocked" in c ? c.blocked : null]);

@@ -75,6 +75,7 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
     listPath(path)
       .then((e) => {
         if (!alive) return;
+        if (cache.size >= 100) cache.delete(cache.keys().next().value as string);
         cache.set(path, e);
         setEntries(e);
         setLoading(false);
