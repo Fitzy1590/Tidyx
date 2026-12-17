@@ -145,11 +145,11 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
 
   const compare = useTabs((s) => s.compare && s.dual);
   const otherPath = useTabs((s) => paneTab(s, pane === "L" ? "R" : "L").path);
-  const other = compare ? new Map((cache.get(otherPath) ?? []).map((o) => [o.name.toLowerCase(), o])) : null;
+  const peer = compare ? new Map((cache.get(otherPath) ?? []).map((o) => [o.name.toLowerCase(), o])) : null;
   /** Compare mode: item is missing from the other pane, or is a file of a different size. */
   const differs = (e: Entry) => {
-    const o = other?.get(e.name.toLowerCase());
-    return !!other && other.size > 0 && (!o || (!e.is_dir && o.size !== e.size));
+    const o = peer?.get(e.name.toLowerCase());
+    return !!peer && peer.size > 0 && (!o || (!e.is_dir && o.size !== e.size));
   };
   const grid = (tab.view ?? "details") === "grid";
   const [width, setWidth] = useState(800);
