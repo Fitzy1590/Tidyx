@@ -4,6 +4,7 @@ import { leafName } from "../../lib/format";
 import { useUI } from "../../lib/ui";
 import { dropItems } from "../../lib/explorer/fsApi";
 import { Icon } from "../Icon";
+import { FolderTree } from "./FolderTree";
 
 const KEY = "tidyx.moveto.v1";
 const load = (): string[] => { try { return JSON.parse(localStorage.getItem(KEY) ?? "[]"); } catch { return []; } };
@@ -17,12 +18,15 @@ export function DestModal() {
   const [recent, setRecent] = useState<string[]>([]);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [start, setStart] = useState("");
 
   useEffect(() => {
     if (!d) return;
     const r = load();
     setRecent(r);
-    setDest(d.kind === "move" ? r[0] ?? d.from : d.from);
+    const first = d.kind === "move" ? r[0] ?? d.from : d.from;
+    setDest(first);
+    setStart(first);
     setName(d.paths.length === 1 ? leafName(d.paths[0]).replace(/\.[^.]+$/, "") : leafName(d.from) || "Archive");
     setErr("");
     setBusy(false);
@@ -61,7 +65,9 @@ export function DestModal() {
             <input id="zn" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
         )}
-        <div className="label">Destination folder</div>
+        <div className="label">Choose a folder</div>
+        <FolderTree sel={dest} pick={setDest} want={start} />
+        <div className="label">Selected folder (you can also type a path)</div>
         <div className="field" style={{ marginBottom: 0 }}>
           <input value={dest} autoFocus onChange={(e) => setDest(e.target.value)} aria-label="Destination folder" />
         </div>
