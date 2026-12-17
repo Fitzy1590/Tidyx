@@ -15,6 +15,7 @@ import { TabBar } from "./components/explorer/TabBar";
 import { Toolbar } from "./components/explorer/Toolbar";
 import { DialogHost, PropsModal, Toast } from "./components/Overlays";
 import { ExtractModal } from "./components/archive/ExtractModal";
+import { DestModal } from "./components/archive/DestModal";
 import { QuickLook } from "./components/preview/QuickLook";
 import { SearchPalette } from "./components/search/SearchPalette";
 import { SettingsModal } from "./components/Settings";
@@ -152,6 +153,7 @@ export function App() {
       <QuickLook />
       <SearchPalette />
       <ExtractModal />
+      <DestModal />
       <PropsModal />
       <SettingsModal />
       <DialogHost />

@@ -295,6 +295,9 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
     if (!remote)
       m.push(
         { sep: true },
+        { label: "Compress to ZIP…", icon: "archive", run: () => ui.getState().setDest({ kind: "zip", paths: sel.map((e) => joinPath(path, e.name)), from: path }) },
+        { label: "Move to…", icon: "cut", run: () => ui.getState().setDest({ kind: "move", paths: sel.map((e) => joinPath(path, e.name)), from: path }) },
+        { sep: true },
         { label: "Copy", icon: "copy", kb: "Ctrl+C", run: () => copyClip(false) },
         { label: "Cut", icon: "cut", kb: "Ctrl+X", run: () => copyClip(true) },
         { label: "Paste", icon: "paste", kb: "Ctrl+V", disabled: !ui.getState().clip, run: () => doPaste(one?.is_dir ? base : path) },

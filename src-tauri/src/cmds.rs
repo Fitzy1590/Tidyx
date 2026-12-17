@@ -548,6 +548,15 @@ pub async fn archive_extract(app: AppHandle, path: String, base: String, mode: S
     .await
 }
 
+#[tauri::command]
+pub async fn archive_compress(srcs: Vec<String>, dest: String, name: String) -> Result<ExtractResult> {
+    blocking(move || {
+        let (zip, report) = archive::compress_zip(&paths(&srcs), Path::new(&dest), &name)?;
+        Ok(ExtractResult { dest: zip.to_string_lossy().into_owned(), report })
+    })
+    .await
+}
+
 // ---------- cleaner ----------
 
 fn env() -> Env {

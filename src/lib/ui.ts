@@ -32,6 +32,8 @@ interface UI {
   clip: Clip | null;
   quicklook: boolean;
   extract: { path: string; size: number } | null;
+  /** Destination picker for Compress to… and Move to…. */
+  dest: { kind: "zip" | "move"; paths: string[]; from: string } | null;
   props: string | null;
   refresh: number;
   settingsOpen: boolean;
@@ -50,6 +52,7 @@ interface UI {
   setClip: (c: Clip | null) => void;
   setQuicklook: (b: boolean) => void;
   setExtract: (e: UI["extract"]) => void;
+  setDest: (d: UI["dest"]) => void;
   setProps: (p: string | null) => void;
   bump: () => void;
   setSettingsOpen: (b: boolean) => void;
@@ -67,6 +70,7 @@ export const useUI = create<UI>((set, get) => ({
   clip: null,
   quicklook: false,
   extract: null,
+  dest: null,
   props: null,
   refresh: 0,
   settingsOpen: false,
@@ -86,6 +90,7 @@ export const useUI = create<UI>((set, get) => ({
   setClip: (clip) => set({ clip }),
   setQuicklook: (quicklook) => set({ quicklook }),
   setExtract: (extract) => set({ extract }),
+  setDest: (dest) => set({ dest }),
   setProps: (props) => set({ props }),
   bump: () => set((s) => ({ refresh: s.refresh + 1 })),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),

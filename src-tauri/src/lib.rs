@@ -77,6 +77,7 @@ pub fn run() {
             cmds::leftovers_delete_elevated,
             cmds::archive_list,
             cmds::archive_extract,
+            cmds::archive_compress,
             cmds::recent_dests,
             cmds::cleaner_targets,
             cmds::cleaner_scan,
