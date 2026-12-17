@@ -25,7 +25,7 @@ export function SettingsModal() {
   const close = () => useUI.getState().setSettingsOpen(false);
   const theme = useUI((s) => s.theme);
   const setTheme = useUI((s) => s.setTheme);
-  const { singleClick, autoUpdate, uiScale, set } = useSettings();
+  const { singleClick, autoUpdate, uiScale, dockPreview, set } = useSettings();
   if (!open) return null;
   return (
     <div className="scrim on" onMouseDown={(e) => e.target === e.currentTarget && close()}>
@@ -33,6 +33,7 @@ export function SettingsModal() {
         <h2>Settings</h2>
         <div className="label" style={{ marginTop: 16 }}>Files</div>
         <Switch on={singleClick} label="Open items with a single click" hint="Ctrl-click or Shift-click still selects without opening." onChange={(v) => set({ singleClick: v })} />
+        <Switch on={dockPreview} label="Dock the preview on the right" hint="Shows a preview of the selected item beside the list. Space still opens the pop-up." onChange={(v) => set({ dockPreview: v })} />
         <div className="label" style={{ marginTop: 16 }}>Updates</div>
         <Switch on={autoUpdate} label="Check for updates when TidyX starts" hint="Asks before installing. Downloads come from the GitHub releases page." onChange={(v) => set({ autoUpdate: v })} />
         <div className="actions" style={{ justifyContent: "flex-start" }}><button className="btn" onClick={() => checkForUpdate(true)}>Check now</button></div>

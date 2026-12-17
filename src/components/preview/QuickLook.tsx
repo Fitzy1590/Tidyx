@@ -5,6 +5,7 @@ import { call, errMessage, inTauri } from "../../lib/ipc";
 import { fmtBytes, fmtDate, joinPath } from "../../lib/format";
 import { isRemote } from "../../lib/explorer/fsApi";
 import { useUI } from "../../lib/ui";
+import { useSettings } from "../../lib/settings";
 import type { Entry } from "../../lib/types";
 import { Icon, extOf, isAudio, isCode, isImage, isText, isVideo } from "../Icon";
 
@@ -26,7 +27,9 @@ export function mdToHtml(src: string): string {
 }
 
 export function QuickLook() {
-  const open = useUI((s) => s.quicklook);
+  const popup = useUI((s) => s.quicklook);
+  const docked = useSettings((s) => s.dockPreview);
+  const open = popup || docked;
   const set = useUI((s) => s.setQuicklook);
   const tab = useTabs((s) => paneTab(s, s.focus));
   const [entry, setEntry] = useState<Entry | null>(null);
@@ -71,10 +74,15 @@ export function QuickLook() {
     return () => removeEventListener("keydown", k);
   }, [open, set]);
 
+  useEffect(() => {
+    document.body.classList.toggle("dock-preview", docked && !popup && !!name);
+    return () => document.body.classList.remove("dock-preview");
+  }, [docked, popup, name]);
+
   if (!open || !name) return null;
   const ext = extOf(name);
   return (
-    <div className="scrim on" onMouseDown={(e) => e.target === e.currentTarget && set(false)}>
+    <div className={popup ? "scrim on" : "dockpv"} onMouseDown={(e) => popup && e.target === e.currentTarget && set(false)}>
       <div className="ql glass" role="dialog" aria-modal="true" aria-label={`Preview ${name}`}>
         <div className="qlh">
           <span className="nm mono">{name}</span>

@@ -353,3 +353,7 @@ input{caret-color:var(--accent)}
 .rec>div{flex:1;min-width:0}.rec b{font-weight:500}.rec p{margin:4px 0 0;font-size:13px;color:var(--t2)}
 .recdot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--t3)}
 .rec.good .recdot{background:var(--emerald)}.rec.warn .recdot{background:var(--amber)}
+
+.dockpv{position:fixed;right:0;top:44px;bottom:0;width:340px;z-index:5;display:flex}
+.dockpv .ql{width:100%;max-width:none;height:100%;border-radius:0}
+body.dock-preview .main{margin-right:340px}

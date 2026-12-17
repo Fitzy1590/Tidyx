@@ -81,4 +81,18 @@ mod tests {
     fn missing_dir_is_error() {
         assert!(list_dir(Path::new("/definitely/not/here")).is_err());
     }
+
+    /// Run with `cargo test -p tidyx-core --release bench_100k -- --ignored --nocapture`. Linux timing only.
+    #[test]
+    #[ignore]
+    fn bench_100k() {
+        let d = tempfile::tempdir().unwrap();
+        for i in 0..100_000 {
+            fs::write(d.path().join(format!("file_{i:06}.txt")), "x").unwrap();
+        }
+        let t = std::time::Instant::now();
+        let l = list_dir(d.path()).unwrap();
+        eprintln!("list_dir 100k entries: {:?}", t.elapsed());
+        assert_eq!(l.len(), 100_000);
+    }
 }

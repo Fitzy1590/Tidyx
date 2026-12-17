@@ -330,6 +330,7 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
           { label: "New text document", icon: "text", run: () => createNew(false) } as MenuItem,
           { sep: true } as MenuItem,
           { label: "Paste", icon: "paste", kb: "Ctrl+V", disabled: !ui.getState().clip, run: () => doPaste(path) } as MenuItem,
+          { label: "Open in Windows Explorer", icon: "folder", run: () => run(call("open_path", { path })) } as MenuItem,
           { label: "Properties", icon: "info", run: async () => { if (!(await call<boolean>("show_properties", { path }).catch(() => false))) ui.getState().setProps(path); } } as MenuItem,
         ]),
       ];

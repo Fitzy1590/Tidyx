@@ -125,3 +125,21 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - [ ] `list_dir` skips unreadable entries instead of failing the folder: NOT fixed, proposed (A2)
 - [ ] `notify` watcher: NOT built (A3)
 - Next step: add the 100k fixture and smoke test (SPEC §8 item 1)
+
+## Vote round 1 (2026-12-17): Arke-style speed and features
+Verified: `cargo test` (core), `npm test`, `npm run typecheck` on Linux; UI checked vs mock in Chromium. `cargo check -p tidyx` could NOT run (no WebKit libs): `cmds.rs`/`lib.rs` edits are uncompiled. Nothing run on Windows.
+- [x] S3 `list_dir` skips unreadable entries (test)
+- [x] S4 folder watcher: core `explorer::watch` (debounced, 1 test); shell command `watch_dir` + `fs://changed` UI refresh. Windows behaviour untested
+- [x] S5 listing cache already existed (stale-while-revalidate); now capped at 100 folders
+- [x] S6 Recycle Bin delete batched via `trash::delete_all`. [UNKNOWN] whether it is faster on Windows: not measured
+- [ ] S2 streaming listing: NOT built. Measured on Linux: `list_dir` of 100k files 250 ms (ignored test `bench_100k`). Needs a Windows measurement first
+- [x] F1 icon grid view (virtualized). NOT built: thumbnails, Columns view
+- [x] F2 per-folder sort + view memory (500 folders, tested)
+- [x] F4 Shelf (context menu Add to shelf; Copy/Move here). UI only
+- [x] F5 sync browsing (back/up/subfolder, tested) + compare marks (name missing or size differs; uses the other pane's cached listing)
+- [x] F9 docked preview pane (Settings toggle). NOT built: syntax highlighting
+- [x] P1 conflict prompt (Skip / Keep both / Replace for all; core `conflicts` tested)
+- [x] P2 undo of Recycle Bin delete via `trash::os_limited` (not tested: needs a real trash)
+- [x] P4 UI scale 80-150% (CSS zoom, clamped, tested)
+- [~] P3 only "Open in Windows Explorer" in the folder menu. Default folder handler NOT built (registry, Windows-only, needs your sign-off on design)
+- [x] New: Compress to ZIP… with chosen folder and name (core, 2 tests); Move to… with remembered destinations; shift + hold 1 s preview (files, images, video, folders list contents)
