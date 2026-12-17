@@ -160,6 +160,25 @@ pub fn trash_many(paths: &[PathBuf]) -> Result<()> {
     trash::delete_all(paths).map_err(|e| AppError::new("trash", e.to_string()))
 }
 
+/// Restores items from the Recycle Bin to where they were. Matches by original path; the newest copy wins.
+#[cfg(any(target_os = "windows", all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))))]
+pub fn restore_trashed(paths: &[PathBuf]) -> Result<usize> {
+    use trash::os_limited::{list, restore_all};
+    let all = list().map_err(|e| AppError::new("trash", e.to_string()))?;
+    // Windows paths are case-insensitive and may mix `/` and `\`.
+    let key = |p: &Path| p.to_string_lossy().replace('\\', "/").to_lowercase();
+    let mut pick = Vec::new();
+    for p in paths {
+        let best = all.iter().filter(|i| key(&i.original_path()) == key(p)).max_by_key(|i| i.time_deleted);
+        if let Some(i) = best {
+            pick.push(i.clone());
+        }
+    }
+    let n = pick.len();
+    restore_all(pick).map_err(|e| AppError::new("trash", e.to_string()))?;
+    Ok(n)
+}
+
 #[derive(Debug, Serialize)]
 pub struct Properties {
     pub path: String,

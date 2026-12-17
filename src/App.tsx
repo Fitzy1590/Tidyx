@@ -15,6 +15,7 @@ import { TabBar } from "./components/explorer/TabBar";
 import { Toolbar } from "./components/explorer/Toolbar";
 import { DialogHost, PropsModal, Toast } from "./components/Overlays";
 import { ExtractModal } from "./components/archive/ExtractModal";
+import { ShelfBar } from "./components/explorer/ShelfBar";
 import { DestModal } from "./components/archive/DestModal";
 import { ConflictModal } from "./components/explorer/ConflictModal";
 import { QuickLook } from "./components/preview/QuickLook";
@@ -129,6 +130,7 @@ export function App() {
               <FilePane pane="L" filter={filter} />
               {dual && <FilePane pane="R" filter={filter} />}
             </div>
+            <ShelfBar />
           </>
         ) : (
           <Suspense fallback={<div className="view on"><p className="muted">Loading…</p></div>}>

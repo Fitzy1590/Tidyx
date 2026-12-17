@@ -83,6 +83,7 @@ pub fn run() {
             cmds::archive_compress,
             cmds::fs_conflicts,
             cmds::watch_dir,
+            cmds::fs_restore,
             cmds::recent_dests,
             cmds::cleaner_targets,
             cmds::cleaner_scan,

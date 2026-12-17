@@ -11,6 +11,8 @@ export function Toolbar({ filter, setFilter }: { filter: string; setFilter: (s: 
   const dual = useTabs((s) => s.dual);
   const focus = useTabs((s) => s.focus);
   const { goBack, goForward, goUp, toggleDual, setView } = useTabs.getState();
+  const sync = useTabs((s) => s.sync);
+  const compare = useTabs((s) => s.compare);
   const grid = tab.view === "grid";
   const bump = useUI((s) => s.bump);
   const marked = usePlaces((s) => s.bookmarks.includes(tab.path));
@@ -31,6 +33,8 @@ export function Toolbar({ filter, setFilter }: { filter: string; setFilter: (s: 
       <button className="iconbtn" aria-label="Refresh" title="Refresh" onClick={() => (clearSizeCache(), bump(), useUI.getState().say("Refreshed"))}><Icon name="refresh" /></button>
       <button className={`iconbtn ${grid ? "on" : ""}`} aria-label="Icon grid view" aria-pressed={grid} title="Icon grid view" onClick={() => setView(focus, grid ? "details" : "grid")}><Icon name="grid" /></button>
       <button className={`iconbtn ${dual ? "on" : ""}`} aria-label="Dual pane" aria-pressed={dual} onClick={toggleDual}><Icon name="split" /></button>
+      {dual && <button className={`iconbtn ${sync ? "on" : ""}`} aria-label="Sync browsing" aria-pressed={sync} title="Sync browsing: both panes follow back, up and subfolders" onClick={() => useTabs.getState().setSync(!sync)}><Icon name="link" /></button>}
+      {dual && <button className={`iconbtn ${compare ? "on" : ""}`} aria-label="Compare folders" aria-pressed={compare} title="Compare folders: mark items missing or different in the other pane" onClick={() => useTabs.getState().setCompare(!compare)}><Icon name="compare" /></button>}
     </div>
   );
 }

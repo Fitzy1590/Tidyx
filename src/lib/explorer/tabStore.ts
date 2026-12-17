@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { parentPath } from "../format";
+import { joinPath, leafName, parentPath } from "../format";
 import { getPref, setPref, type View } from "./folderPrefs";
 
 export type Pane = "L" | "R";
@@ -24,6 +24,12 @@ interface State {
   right: Tab;
   focus: Pane;
   nextId: number;
+  /** Dual pane: back, forward, up and opening a subfolder move both panes together. */
+  sync: boolean;
+  /** Dual pane: mark items that are missing or different in the other pane. */
+  compare: boolean;
+  setSync: (on: boolean) => void;
+  setCompare: (on: boolean) => void;
   newTab: (path: string) => void;
   closeTab: (id: number) => void;
   activate: (id: number) => void;
@@ -50,15 +56,26 @@ function patch(s: State, pane: Pane, fn: (t: Tab) => Tab): Partial<State> {
   return { tabs: s.tabs.map((t) => (t.id === s.active ? fn(t) : t)) };
 }
 
+/** Applies `fn` to a pane, and to the other pane too when sync is on. */
+function both(s: State, pane: Pane, fn: (t: Tab) => Tab): Partial<State> {
+  const r = patch(s, pane, fn);
+  if (s.sync && s.dual) Object.assign(r, patch({ ...s, ...r } as State, pane === "L" ? "R" : "L", fn));
+  return r;
+}
+
 const KEY = "tidyx.tabs.v1";
 
-export const useTabs = create<State>((set, get) => ({
+export const useTabs = create<State>((set) => ({
   tabs: [mk(1, "")],
   active: 1,
   dual: false,
   right: mk(0, ""),
   focus: "L",
   nextId: 2,
+  sync: false,
+  compare: false,
+  setSync: (sync) => set({ sync }),
+  setCompare: (compare) => set({ compare }),
   newTab: (path) => set((s) => ({ tabs: [...s.tabs, mk(s.nextId, path)], active: s.nextId, nextId: s.nextId + 1, focus: "L" })),
   closeTab: (id) =>
     set((s) => {
@@ -69,18 +86,26 @@ export const useTabs = create<State>((set, get) => ({
     }),
   activate: (id) => set({ active: id, focus: "L" }),
   navigate: (pane, path) =>
+    set((s) => {
+      const from = (pane === "R" ? s.right : activeTab(s)).path;
+      const go = (t: Tab, p: string): Tab => (t.path === p ? t : { ...enter(t, p), back: t.path ? [...t.back, t.path] : t.back, fwd: [] });
+      const r = patch(s, pane, (t) => go(t, path));
+      // Synced: opening a direct subfolder opens the same-named subfolder in the other pane.
+      if (s.sync && s.dual && from && parentPath(path) === from) {
+        const o: Pane = pane === "L" ? "R" : "L";
+        Object.assign(r, patch({ ...s, ...r } as State, o, (t) => (t.path ? go(t, joinPath(t.path, leafName(path))) : t)));
+      }
+      return r;
+    }),
+  goBack: (pane) => set((s) => both(s, pane, (t) => (t.back.length ? { ...enter(t, t.back[t.back.length - 1]), back: t.back.slice(0, -1), fwd: [...t.fwd, t.path] } : t))),
+  goForward: (pane) => set((s) => both(s, pane, (t) => (t.fwd.length ? { ...enter(t, t.fwd[t.fwd.length - 1]), fwd: t.fwd.slice(0, -1), back: [...t.back, t.path] } : t))),
+  goUp: (pane) =>
     set((s) =>
-      patch(s, pane, (t) => (t.path === path ? t : { ...enter(t, path), back: t.path ? [...t.back, t.path] : t.back, fwd: [] })),
+      both(s, pane, (t) => {
+        const p = parentPath(t.path);
+        return p ? { ...enter(t, p), back: t.path ? [...t.back, t.path] : t.back, fwd: [] } : t;
+      }),
     ),
-  goBack: (pane) =>
-    set((s) => patch(s, pane, (t) => (t.back.length ? { ...enter(t, t.back[t.back.length - 1]), back: t.back.slice(0, -1), fwd: [...t.fwd, t.path] } : t))),
-  goForward: (pane) =>
-    set((s) => patch(s, pane, (t) => (t.fwd.length ? { ...enter(t, t.fwd[t.fwd.length - 1]), fwd: t.fwd.slice(0, -1), back: [...t.back, t.path] } : t))),
-  goUp: (pane) => {
-    const t = pane === "R" ? get().right : get().tabs.find((x) => x.id === get().active)!;
-    const p = parentPath(t.path);
-    if (p) get().navigate(pane, p);
-  },
   setSort: (pane, key) =>
     set((s) =>
       patch(s, pane, (t) => {

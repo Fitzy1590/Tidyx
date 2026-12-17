@@ -143,6 +143,14 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entries, filter, tab.sort, sizeTick, path]);
 
+  const compare = useTabs((s) => s.compare && s.dual);
+  const otherPath = useTabs((s) => paneTab(s, pane === "L" ? "R" : "L").path);
+  const other = compare ? new Map((cache.get(otherPath) ?? []).map((o) => [o.name.toLowerCase(), o])) : null;
+  /** Compare mode: item is missing from the other pane, or is a file of a different size. */
+  const differs = (e: Entry) => {
+    const o = other?.get(e.name.toLowerCase());
+    return !!other && other.size > 0 && (!o || (!e.is_dir && o.size !== e.size));
+  };
   const grid = (tab.view ?? "details") === "grid";
   const [width, setWidth] = useState(800);
   useEffect(() => {
@@ -195,7 +203,9 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
     if (permanent) {
       if (!(await ui.getState().confirm({ title: `Delete ${what} permanently?`, body: "This skips the Recycle Bin and cannot be undone.", ok: "Delete", danger: true }))) return;
       await run(call("fs_delete", { items: names }), `Deleted ${what}`);
-    } else await run(call("fs_trash", { items: names }), `Moved ${what} to the Recycle Bin`);
+    } else {
+      await run(call("fs_trash", { items: names }).then(() => pushUndo({ label: `Delete ${what}`, run: () => call("fs_restore", { items: names }) })), `Moved ${what} to the Recycle Bin`);
+    }
     setSel([]);
   };
 
@@ -340,6 +350,7 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
       m.push(
         { sep: true },
         { label: "Compress to ZIP…", icon: "archive", run: () => ui.getState().setDest({ kind: "zip", paths: sel.map((e) => joinPath(path, e.name)), from: path }) },
+        { label: "Add to shelf", icon: "archive", run: () => ui.getState().addShelf(sel.map((e) => joinPath(path, e.name))) },
         { label: "Move to…", icon: "cut", run: () => ui.getState().setDest({ kind: "move", paths: sel.map((e) => joinPath(path, e.name)), from: path }) },
         { sep: true },
         { label: "Copy", icon: "copy", kb: "Ctrl+C", run: () => copyClip(false) },
@@ -367,7 +378,7 @@ export function FilePane({ pane, filter }: { pane: Pane; filter: string }) {
               return (
                 <div
                   key={e.name}
-                  className={`${grid ? "cell" : "row"} ${isSel ? "sel" : ""} ${dropOn === e.name ? "drop" : ""}`}
+                  className={`${grid ? "cell" : "row"} ${differs(e) ? "diff" : ""} ${isSel ? "sel" : ""} ${dropOn === e.name ? "drop" : ""}`}
                   style={grid ? undefined : { height: rowH, transform: `translateY(${start}px)` }}
                   draggable
                   onMouseDown={(ev) => holdStart(ev, e.name)}

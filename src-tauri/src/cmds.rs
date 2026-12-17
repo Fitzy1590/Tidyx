@@ -208,6 +208,18 @@ pub async fn fs_trash(app: AppHandle, items: Vec<String>) -> Result<()> {
     .await
 }
 
+/// Undo of a Recycle Bin delete: puts the items back where they were.
+#[tauri::command]
+pub async fn fs_restore(app: AppHandle, items: Vec<String>) -> Result<usize> {
+    blocking(move || {
+        let ps = paths(&items);
+        let r = explorer::restore_trashed(&ps);
+        log_op(&app, "restore", &ps, r.is_ok());
+        r
+    })
+    .await
+}
+
 /// Permanent delete. The frontend must confirm first (SPEC §3.1).
 #[tauri::command]
 pub async fn fs_delete(app: AppHandle, items: Vec<String>) -> Result<()> {

@@ -167,6 +167,7 @@ export async function mockCall(cmd: string, a: Record<string, unknown>): Promise
     case "archive_compress": return { dest: `${a.dest}\\${a.name}.zip`, report: { files: 3, bytes: 4e6, skipped_links: 0 } };
     case "fs_conflicts": return [];
     case "watch_dir": return null;
+    case "fs_restore": return 1;
     case "recent_dests": return ["C:\\Users\\fitz\\Downloads", "D:\\Media\\Movies", "D:\\Backups\\2026"];
     case "cleaner_targets": return cleaner.map(({ bytes: _b, files: _f, ...t }) => t);
     case "cleaner_scan": return cleaner.filter((c) => (a.ids as string[]).includes(c.id)).map((c) => [c.id, "blocked" in c ? 0 : c.bytes, c.files, "blocked" in c ? c.blocked : null]);

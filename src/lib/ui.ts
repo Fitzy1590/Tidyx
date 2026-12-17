@@ -35,6 +35,8 @@ interface UI {
   /** Destination picker for Compress to… and Move to…. */
   /** Pending name-clash question; `answer` settles the promise in fsApi. */
   conflict: { names: string[]; answer: (p: "overwrite" | "skip" | "rename" | null) => void } | null;
+  /** Files gathered from several folders, to copy or move together. */
+  shelf: string[];
   dest: { kind: "zip" | "move"; paths: string[]; from: string } | null;
   props: string | null;
   refresh: number;
@@ -55,6 +57,8 @@ interface UI {
   setQuicklook: (b: boolean) => void;
   setExtract: (e: UI["extract"]) => void;
   setDest: (d: UI["dest"]) => void;
+  addShelf: (paths: string[]) => void;
+  clearShelf: () => void;
   setConflict: (c: UI["conflict"]) => void;
   setProps: (p: string | null) => void;
   bump: () => void;
@@ -74,6 +78,7 @@ export const useUI = create<UI>((set, get) => ({
   quicklook: false,
   extract: null,
   dest: null,
+  shelf: [],
   conflict: null,
   props: null,
   refresh: 0,
@@ -95,6 +100,8 @@ export const useUI = create<UI>((set, get) => ({
   setQuicklook: (quicklook) => set({ quicklook }),
   setExtract: (extract) => set({ extract }),
   setDest: (dest) => set({ dest }),
+  addShelf: (paths) => set((s) => ({ shelf: [...s.shelf, ...paths.filter((p) => !s.shelf.includes(p))] })),
+  clearShelf: () => set({ shelf: [] }),
   setConflict: (conflict) => set({ conflict }),
   setProps: (props) => set({ props }),
   bump: () => set((s) => ({ refresh: s.refresh + 1 })),
